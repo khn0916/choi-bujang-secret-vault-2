@@ -1,5 +1,13 @@
 # BYTE BACK 방어전 시작 틀 R5
 
+## 3단계 저장점 · 진짜 로그인을 붙입니다
+
+- Supabase Auth에서 만든 학습 계정의 이메일과 비밀번호로 로그인하고 로그아웃합니다. 브라우저는 공식 SDK와 공개용 키를 씁니다. Vercel 서버가 기존 `src/verify-login.mjs`로 토큰을 검증합니다.
+- `supabase/phase3-notes.sql`을 기존 학습용 프로젝트의 SQL Editor에서 실행합니다. 기존 행에 UUID를 부여하고 Vercel 서버 역할에 메모 쓰기 권한을 추가합니다.
+- 로그인한 사람은 공용 가상 예시를 읽고 자신의 메모를 추가·수정·삭제할 수 있습니다. 신규 메모의 `owner_id`는 검증된 토큰의 사용자로 설정합니다. 공개 배포에서 계정 간 쓰기를 막기 위해 메모 소유자 조건도 적용했습니다.
+- `npm ci` 후 `npm run build -- --local`로 정적 빌드를 확인합니다. 배포 확인은 시크릿 창에서 로그인 화면과 자료 API의 JSON 401을 확인한 뒤 학습 계정으로 로그인해 메모를 추가·수정·삭제하고 로그아웃하는 순서입니다.
+- Vercel의 `SUPABASE_URL`, `SUPABASE_SECRET_KEY`는 기존 Production 설정을 사용합니다. 과거 공개 커밋과 옛 배포의 가상 자료 노출 범위는 해당 이력에 남을 수 있습니다.
+
 ## 2단계 저장점 · 자료를 코드 밖으로 옮깁니다
 
 - 학습용 Supabase의 `public.defense_notes`가 가상 메모를 보관합니다. `supabase/phase2-notes.sql`을 SQL Editor에서 실행해 `owner_id uuid`, RLS, 역할별 권한을 설정하고, 가상 메모 네 건을 같은 SQL Editor에서 입력합니다.

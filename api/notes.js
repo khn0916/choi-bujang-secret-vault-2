@@ -1,37 +1,109 @@
-export default async function handler(req, res) {
-  res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
+import { randomUUID } from 'node:crypto';
+import config from '../aleph.config.json' with { type: 'json' };
+import { createLoginVerifier } from '../src/verify-login.mjs';
 
-  if (req.method !== 'GET') {
-    res.setHeader('Allow', 'GET');
-    return res.status(405).json({ error: 'GET 요청만 허용합니다.' });
-  }
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+const select = 'id:note_id,title,body:content,owner_id';
+let verifier;
 
-  try {
-    const secret = process.env.SUPABASE_SECRET_KEY;
-    const endpoint = new URL('/rest/v1/defense_notes', process.env.SUPABASE_URL);
-    if (!secret || endpoint.protocol !== 'https:' || endpoint.username || endpoint.password) {
-      throw new Error('Invalid Supabase configuration');
-    }
-    endpoint.search = new URLSearchParams({
-      select: 'title,content',
-      order: 'id.asc',
-      limit: '4',
-    });
-    const response = await fetch(endpoint, {
-      headers: { apikey: secret, Accept: 'application/json' },
-      redirect: 'error',
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!response.ok) throw new Error('Could not read notes');
-    const rows = await response.json();
-    if (!Array.isArray(rows) || rows.some(row =>
-      typeof row?.title !== 'string' || typeof row?.content !== 'string')) {
-      throw new Error('Invalid note data');
-    }
-    const notes = rows.map(({ title, content }) => ({ title, content }));
-    return res.status(200).json({ notes });
-  } catch {
-    return res.status(503).json({ error: '가상 자료를 불러올 수 없습니다.' });
+function noteFields(payload, requireBoth) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  const fields = {};
+  for (const [input, column, maxLength] of [['title', 'title', 120], ['body', 'content', 4000]]) {
+    if (!Object.hasOwn(payload, input) && !requireBoth) continue;
+    const value = payload[input];
+    if (typeof value !== 'string' || !value.trim() || value.length > maxLength) return null;
+    fields[column] = value;
   }
+  return Object.keys(fields).length ? fields : null;
 }
+
+function serialize({ id, title, body }) {
+  return { id, title, body };
+}
+
+export function createNotesHandler({
+  verify = authorization => {
+    verifier ??= createLoginVerifier({ config, supabaseSecretKey: process.env.SUPABASE_SECRET_KEY });
+    return verifier(authorization);
+  },
+  databaseUrl = () => process.env.SUPABASE_URL,
+  secretKey = () => process.env.SUPABASE_SECRET_KEY,
+} = {}) {
+  return async function handler(req, res) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const fail = (status, error) => res.status(status).json({ error });
+    const authorization = req.headers?.authorization;
+    if (!authorization) return fail(401, '로그인이 필요합니다.');
+
+    try {
+      const user = await verify(authorization);
+      if (!user) return fail(401, '로그인 토큰이 유효하지 않습니다.');
+
+      const id = req.query?.noteId;
+      const isItem = id !== undefined;
+      const methods = isItem ? ['GET', 'PUT', 'DELETE'] : ['GET', 'POST'];
+      if (!methods.includes(req.method)) {
+        res.setHeader('Allow', methods.join(', '));
+        return fail(405, '이 경로에서 사용할 수 없는 요청 방식입니다.');
+      }
+      if (isItem && (typeof id !== 'string' || !uuid.test(id))) {
+        return fail(400, '메모 ID는 UUID여야 합니다.');
+      }
+
+      const project = new URL(databaseUrl());
+      const secret = secretKey();
+      if (!secret || project.origin !== new URL(config.identityProvider.issuer).origin) {
+        return fail(503, '자료실을 연결할 수 없습니다.');
+      }
+      const endpoint = new URL('/rest/v1/defense_notes', project);
+      endpoint.searchParams.set('select', select);
+      const headers = { apikey: secret, Accept: 'application/json' };
+      const request = { method: req.method, headers, redirect: 'error', signal: AbortSignal.timeout(5000) };
+      if (isItem) endpoint.searchParams.set('note_id', `eq.${id}`);
+
+      if (req.method === 'GET') {
+        endpoint.searchParams.set('or', `(owner_id.eq.${user.userId},owner_id.is.null)`);
+        if (!isItem) endpoint.searchParams.set('order', 'id.asc');
+      } else {
+        headers.Prefer = 'return=representation';
+        if (isItem) endpoint.searchParams.set('owner_id', `eq.${user.userId}`);
+        if (req.method !== 'DELETE') {
+          const fields = noteFields(req.body, req.method === 'POST');
+          if (!fields) return fail(400, '제목과 본문을 확인해 주세요.');
+          headers['Content-Type'] = 'application/json';
+          if (req.method === 'POST') {
+            const newId = req.body.id ?? randomUUID();
+            if (typeof newId !== 'string' || !uuid.test(newId)) return fail(400, '메모 ID는 UUID여야 합니다.');
+            fields.note_id = newId;
+            fields.owner_id = user.userId;
+          } else {
+            request.method = 'PATCH';
+          }
+          request.body = JSON.stringify(fields);
+        }
+      }
+
+      const response = await fetch(endpoint, request);
+      if (response.status === 409) return fail(409, '이미 사용 중인 메모 ID입니다.');
+      if (!response.ok) return fail(503, '가상 자료에 접근할 수 없습니다.');
+      const rows = await response.json();
+      if (!Array.isArray(rows)) return fail(503, '가상 자료에 접근할 수 없습니다.');
+      if (req.method === 'GET' && !isItem) {
+        return res.status(200).json(rows.map(row => ({
+          ...serialize(row), editable: row.owner_id === user.userId,
+        })));
+      }
+      const [row] = rows;
+      if (!row) return fail(404, '메모를 찾을 수 없습니다.');
+      if (req.method === 'POST') return res.status(201).json({ id: row.id });
+      if (req.method === 'DELETE') return res.status(200).json({ id: row.id });
+      return res.status(200).json(serialize(row));
+    } catch {
+      return fail(503, '가상 자료에 접근할 수 없습니다.');
+    }
+  };
+}
+
+export default createNotesHandler();

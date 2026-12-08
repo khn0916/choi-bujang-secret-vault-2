@@ -16,6 +16,10 @@ if (config.step === 1) {
 } else {
   await rm(output, { force: true });
 }
+if (config.step >= 3) {
+  await copyFile(resolve(root, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'),
+    resolve(root, 'public', 'supabase.js'));
+}
 if (!process.argv.includes('--local')) {
   const identity = deploymentIdentity(process.env, config);
   await writeFile(resolve(root, 'public', 'aleph.json'),

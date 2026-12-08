@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { deploymentIdentity } from '../scripts/deployment-identity.mjs';
 import { runAttackChecks } from '../src/attack-check.mjs';
-import notesHandler from '../api/notes.js';
+import { createNotesHandler } from '../api/notes.js';
 
 const config = {
   step: 1,
@@ -33,7 +33,7 @@ test('build identity uses Vercel Git and deployment metadata', () => {
   assert.equal(deploymentIdentity(env, { ...config, step: 2 }).step, 2);
 });
 
-test('notes API reads through the server and filters private fields', async t => {
+test('notes API requires a login and uses the verified owner for notes', async t => {
   const headers = new Map();
   let status;
   let body;
@@ -44,33 +44,53 @@ test('notes API reads through the server and filters private fields', async t =>
       return { json: value => { body = value; } };
     },
   };
-  const previousUrl = process.env.SUPABASE_URL;
-  const previousKey = process.env.SUPABASE_SECRET_KEY;
-  process.env.SUPABASE_URL = 'https://project.example';
-  process.env.SUPABASE_SECRET_KEY = 'local-test-key';
-  t.after(() => {
-    if (previousUrl === undefined) delete process.env.SUPABASE_URL;
-    else process.env.SUPABASE_URL = previousUrl;
-    if (previousKey === undefined) delete process.env.SUPABASE_SECRET_KEY;
-    else process.env.SUPABASE_SECRET_KEY = previousKey;
+  const noteId = '04bba4c2-9236-4eda-8dec-9acc14ada8fa';
+  const userId = 'b2348dea-29f0-4592-a2a7-0cba67c15f9b';
+  const notesHandler = createNotesHandler({
+    verify: async authorization => authorization === 'verified session' ? { userId } : null,
+    databaseUrl: () => 'https://jukxsakmxrdgipssitcv.supabase.co',
+    secretKey: () => 'local-test-key',
   });
   const request = t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify([
-    { title: '예시', content: '테스트', owner_id: 'private-owner' },
+    { id: noteId, title: '예시', body: '테스트', owner_id: userId },
   ])));
-  await notesHandler({ method: 'GET' }, response);
+  const authenticated = { authorization: 'verified session' };
+  await notesHandler({ method: 'GET', headers: {} }, response);
+  assert.equal(status, 401);
+  await notesHandler({ method: 'POST', headers: { authorization: 'invalid session' } }, response);
+  assert.equal(status, 401);
+  assert.equal(request.mock.callCount(), 0);
+  await notesHandler({ method: 'GET', headers: authenticated }, response);
   const [url, options] = request.mock.calls[0].arguments;
-  assert.equal(url.origin, 'https://project.example');
   assert.equal(url.pathname, '/rest/v1/defense_notes');
+  assert.equal(url.searchParams.get('or'), `(owner_id.eq.${userId},owner_id.is.null)`);
   assert.equal(options.headers.apikey, 'local-test-key');
   assert.equal(options.redirect, 'error');
   assert.equal(status, 200);
   assert.equal(headers.get('Cache-Control'), 'no-store');
-  assert.deepEqual(body, { notes: [{ title: '예시', content: '테스트' }] });
-  await notesHandler({ method: 'POST' }, response);
-  assert.equal(status, 405);
-  assert.equal(request.mock.callCount(), 1);
+  assert.deepEqual(body, [{ id: noteId, title: '예시', body: '테스트', editable: true }]);
+
+  await notesHandler({ method: 'POST', headers: authenticated,
+    body: { id: noteId, title: '예시', body: '테스트', owner_id: 'untrusted' } }, response);
+  assert.equal(status, 201);
+  assert.deepEqual(body, { id: noteId });
+  assert.equal(JSON.parse(request.mock.calls[1].arguments[1].body).owner_id, userId);
+
+  await notesHandler({ method: 'PUT', headers: authenticated, query: { noteId },
+    body: { body: '수정' } }, response);
+  const [patchUrl, patch] = request.mock.calls[2].arguments;
+  assert.equal(patchUrl.searchParams.get('owner_id'), `eq.${userId}`);
+  assert.equal(patch.method, 'PATCH');
+  assert.deepEqual(body, { id: noteId, title: '예시', body: '테스트' });
+
+  await notesHandler({ method: 'DELETE', headers: authenticated, query: { noteId } }, response);
+  assert.equal(request.mock.calls[3].arguments[0].searchParams.get('owner_id'), `eq.${userId}`);
+  assert.equal(status, 200);
+  request.mock.mockImplementation(async () => new Response('[]'));
+  await notesHandler({ method: 'GET', headers: authenticated, query: { noteId } }, response);
+  assert.equal(status, 404);
   request.mock.mockImplementation(async () => new Response('local-test-key', { status: 401 }));
-  await notesHandler({ method: 'GET' }, response);
+  await notesHandler({ method: 'GET', headers: authenticated }, response);
   assert.equal(status, 503);
   assert.equal(JSON.stringify(body).includes('local-test-key'), false);
 });

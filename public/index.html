@@ -11,48 +11,46 @@
     .eyebrow { color: #8ad8df; font-size: 14px; font-weight: 700; letter-spacing: .08em; }
     h1 { margin: 16px 0; font-size: clamp(30px, 7vw, 48px); line-height: 1.2; }
     p { font-size: 17px; line-height: 1.7; color: #bfd0e5; }
-    .notice { margin: 26px 0; padding: 18px; border: 1px solid #d07384; border-radius: 14px; color: #ffe3e8; background: #612a3544; }
     ul { list-style: none; display: grid; gap: 12px; padding: 0; }
     li { border: 1px solid #51667c; border-radius: 14px; padding: 17px 19px; background: #1a2a3d; }
     strong { display: block; font-size: 18px; margin-bottom: 5px; }
     li span { color: #bfd0e5; }
+    form { display: grid; gap: 12px; margin: 20px 0; }
+    label { display: grid; gap: 6px; }
+    input, textarea, button { font: inherit; color: inherit; border: 1px solid #6c879e; border-radius: 8px; padding: 9px 11px; }
+    input, textarea { background: #101a28; }
+    textarea { resize: vertical; min-height: 5em; }
+    button { background: #24455b; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: default; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    [role="status"]:empty { display: none; }
   </style>
 </head>
 <body>
   <main>
-    <div class="eyebrow">BYTE BACK · 2단계</div>
+    <div class="eyebrow">BYTE BACK · 3단계</div>
     <h1>가상 자료실</h1>
-    <p>아래 기록은 학습용 데이터베이스에서 불러옵니다.</p>
-    <div class="notice">서버 API는 현재 로그인 없이 열립니다. 모든 기록은 실습용 가상 자료입니다.</div>
-    <ul id="notes" aria-live="polite"><li>가상 자료를 불러오는 중입니다.</li></ul>
+    <p>학습 계정으로 로그인해 실습용 가상 메모를 확인하세요.</p>
+    <form id="login">
+      <label>이메일 <input name="email" type="email" autocomplete="username" required></label>
+      <label>비밀번호 <input name="password" type="password" autocomplete="current-password" required></label>
+      <div><button type="submit">로그인</button></div>
+    </form>
+    <section id="vault" hidden>
+      <button id="logout" type="button">로그아웃</button>
+      <form id="editor">
+        <label>제목 <input name="title" maxlength="120" required></label>
+        <label>본문 <textarea name="body" maxlength="4000" required></textarea></label>
+        <div class="actions">
+          <button id="save" type="submit">메모 추가</button>
+          <button id="cancel-edit" type="button" hidden>수정 취소</button>
+        </div>
+      </form>
+      <ul id="notes" aria-live="polite"></ul>
+    </section>
+    <p id="status" role="status"></p>
   </main>
-  <script type="module">
-    const list = document.querySelector('#notes');
-    try {
-      const response = await fetch('/api/notes', { cache: 'no-store' });
-      if (!response.ok) throw new Error('가상 자료를 읽을 수 없습니다.');
-      const data = await response.json();
-      if (!Array.isArray(data.notes)) throw new Error('자료 형식이 맞지 않습니다.');
-      if (data.notes.length === 0) {
-        const empty = document.createElement('li');
-        empty.textContent = '아직 등록된 가상 자료가 없습니다.';
-        list.replaceChildren(empty);
-      } else {
-        list.replaceChildren(...data.notes.map(note => {
-          const item = document.createElement('li');
-          const title = document.createElement('strong');
-          const content = document.createElement('span');
-          title.textContent = note.title;
-          content.textContent = note.content;
-          item.append(title, content);
-          return item;
-        }));
-      }
-    } catch (error) {
-      const item = document.createElement('li');
-      item.textContent = error.message;
-      list.replaceChildren(item);
-    }
-  </script>
+  <script src="/supabase.js" defer></script>
+  <script src="/vault.js" defer></script>
 </body>
 </html>

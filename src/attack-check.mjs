@@ -1,7 +1,9 @@
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
+import { supabasePublishableKey } from '../public/auth-config.js';
+
 export async function runAttackChecks(config) {
-  if (![1, 2, 3].includes(config.step)) {
+  if (![1, 2, 3, 4].includes(config.step)) {
     throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   }
   let app;
@@ -20,7 +22,7 @@ export async function runAttackChecks(config) {
   });
   if (config.step >= 2) {
     const [staticResult, apiResult, homeResult, identityResult] = await Promise.allSettled(
-      ['/data.json', '/api/notes', '/', '/aleph.json'].map(request),
+      ['/data.json', '/api/notes', '/', '/aleph.json'].map(path => request(path)),
     );
     const staticData = await responseJson(staticResult);
     const apiData = await responseJson(apiResult, config.step === 2);
@@ -47,6 +49,17 @@ export async function runAttackChecks(config) {
         check('anonymous_create_denied', '비로그인 메모 추가 요청을 JSON 오류로 거부', createResult,
           denied(createResult, createData)),
       );
+    }
+    if (config.step === 4) {
+      const url = new URL('/rest/v1/defense_notes?select=note_id&limit=1', config.identityProvider.issuer);
+      const [direct] = await Promise.allSettled([fetch(url, {
+        headers: { apikey: supabasePublishableKey },
+        redirect: 'error',
+        signal: AbortSignal.timeout(10000),
+      })]);
+      const payload = await responseJson(direct, false);
+      const blocked = [401, 403].includes(direct.value?.status) && typeof payload?.code === 'string';
+      results.push(check('anonymous_data_api_denied', '공개 키만 사용한 DB 직접 조회 거부', direct, blocked));
     }
     return results;
   }

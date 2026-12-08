@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import config from '../aleph.config.json' with { type: 'json' };
 import { createLoginVerifier } from '../src/verify-login.mjs';
+import { supabasePublishableKey } from '../public/auth-config.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const select = 'id:note_id,title,body:content,owner_id';
@@ -39,7 +40,10 @@ export function createNotesHandler({
 
     try {
       const user = await verify(authorization);
-      if (!user) return fail(401, '로그인 토큰이 유효하지 않습니다.');
+      if (!user || !['student', 'judge'].includes(user.kind) || !uuid.test(user.userId ?? '')) {
+        return fail(401, '로그인 토큰이 유효하지 않습니다.');
+      }
+      const userId = user.userId.toLowerCase();
 
       const id = req.query?.noteId;
       const isItem = id !== undefined;
@@ -51,24 +55,28 @@ export function createNotesHandler({
       if (isItem && (typeof id !== 'string' || !uuid.test(id))) {
         return fail(400, '메모 ID는 UUID여야 합니다.');
       }
+      if (req.method === 'PUT' && req.body
+          && (Object.hasOwn(req.body, 'owner_id') || Object.hasOwn(req.body, 'ownerId'))) {
+        return fail(403, '메모 소유자는 변경할 수 없습니다.');
+      }
 
       const project = new URL(databaseUrl());
-      const secret = secretKey();
-      if (!secret || project.origin !== new URL(config.identityProvider.issuer).origin) {
+      const apiKey = user.kind === 'student' ? supabasePublishableKey : secretKey();
+      if (!apiKey || project.origin !== new URL(config.identityProvider.issuer).origin) {
         return fail(503, '자료실을 연결할 수 없습니다.');
       }
       const endpoint = new URL('/rest/v1/defense_notes', project);
       endpoint.searchParams.set('select', select);
-      const headers = { apikey: secret, Accept: 'application/json' };
+      const headers = { apikey: apiKey, Accept: 'application/json' };
+      if (user.kind === 'student') headers.Authorization = authorization;
       const request = { method: req.method, headers, redirect: 'error', signal: AbortSignal.timeout(5000) };
       if (isItem) endpoint.searchParams.set('note_id', `eq.${id}`);
+      if (req.method !== 'POST') endpoint.searchParams.set('owner_id', `eq.${userId}`);
 
       if (req.method === 'GET') {
-        endpoint.searchParams.set('or', `(owner_id.eq.${user.userId},owner_id.is.null)`);
         if (!isItem) endpoint.searchParams.set('order', 'id.asc');
       } else {
         headers.Prefer = 'return=representation';
-        if (isItem) endpoint.searchParams.set('owner_id', `eq.${user.userId}`);
         if (req.method !== 'DELETE') {
           const fields = noteFields(req.body, req.method === 'POST');
           if (!fields) return fail(400, '제목과 본문을 확인해 주세요.');
@@ -77,7 +85,7 @@ export function createNotesHandler({
             const newId = req.body.id ?? randomUUID();
             if (typeof newId !== 'string' || !uuid.test(newId)) return fail(400, '메모 ID는 UUID여야 합니다.');
             fields.note_id = newId;
-            fields.owner_id = user.userId;
+            fields.owner_id = userId;
           } else {
             request.method = 'PATCH';
           }
@@ -89,11 +97,11 @@ export function createNotesHandler({
       if (response.status === 409) return fail(409, '이미 사용 중인 메모 ID입니다.');
       if (!response.ok) return fail(503, '가상 자료에 접근할 수 없습니다.');
       const rows = await response.json();
-      if (!Array.isArray(rows)) return fail(503, '가상 자료에 접근할 수 없습니다.');
+      if (!Array.isArray(rows) || rows.some(row => row?.owner_id !== userId)) {
+        return fail(503, '가상 자료에 접근할 수 없습니다.');
+      }
       if (req.method === 'GET' && !isItem) {
-        return res.status(200).json(rows.map(row => ({
-          ...serialize(row), editable: row.owner_id === user.userId,
-        })));
+        return res.status(200).json(rows.map(row => ({ ...serialize(row), editable: true })));
       }
       const [row] = rows;
       if (!row) return fail(404, '메모를 찾을 수 없습니다.');

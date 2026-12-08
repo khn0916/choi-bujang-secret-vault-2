@@ -33,7 +33,7 @@ test('build identity uses Vercel Git and deployment metadata', () => {
   assert.equal(deploymentIdentity(env, { ...config, step: 2 }).step, 2);
 });
 
-test('notes API requires a login and uses the verified owner for notes', async t => {
+test('notes API requires a login and applies verified ownership', async t => {
   const headers = new Map();
   let status;
   let body;
@@ -47,7 +47,11 @@ test('notes API requires a login and uses the verified owner for notes', async t
   const noteId = '04bba4c2-9236-4eda-8dec-9acc14ada8fa';
   const userId = 'b2348dea-29f0-4592-a2a7-0cba67c15f9b';
   const notesHandler = createNotesHandler({
-    verify: async authorization => authorization === 'verified session' ? { userId } : null,
+    verify: async authorization => {
+      if (authorization === 'verified session') return { kind: 'student', userId };
+      if (authorization === 'verified judge') return { kind: 'judge', userId };
+      return null;
+    },
     databaseUrl: () => 'https://jukxsakmxrdgipssitcv.supabase.co',
     secretKey: () => 'local-test-key',
   });
@@ -63,8 +67,10 @@ test('notes API requires a login and uses the verified owner for notes', async t
   await notesHandler({ method: 'GET', headers: authenticated }, response);
   const [url, options] = request.mock.calls[0].arguments;
   assert.equal(url.pathname, '/rest/v1/defense_notes');
-  assert.equal(url.searchParams.get('or'), `(owner_id.eq.${userId},owner_id.is.null)`);
-  assert.equal(options.headers.apikey, 'local-test-key');
+  assert.equal(url.searchParams.get('owner_id'), `eq.${userId}`);
+  assert.equal(url.searchParams.has('or'), false);
+  assert.match(options.headers.apikey, /^sb_publishable_/u);
+  assert.equal(options.headers.Authorization, authenticated.authorization);
   assert.equal(options.redirect, 'error');
   assert.equal(status, 200);
   assert.equal(headers.get('Cache-Control'), 'no-store');
@@ -83,16 +89,43 @@ test('notes API requires a login and uses the verified owner for notes', async t
   assert.equal(patch.method, 'PATCH');
   assert.deepEqual(body, { id: noteId, title: '예시', body: '테스트' });
 
+  await notesHandler({ method: 'PUT', headers: authenticated, query: { noteId },
+    body: { body: '수정', owner_id: 'untrusted' } }, response);
+  assert.equal(status, 403);
+  assert.equal(request.mock.callCount(), 3);
+
   await notesHandler({ method: 'DELETE', headers: authenticated, query: { noteId } }, response);
   assert.equal(request.mock.calls[3].arguments[0].searchParams.get('owner_id'), `eq.${userId}`);
   assert.equal(status, 200);
   request.mock.mockImplementation(async () => new Response('[]'));
   await notesHandler({ method: 'GET', headers: authenticated, query: { noteId } }, response);
   assert.equal(status, 404);
+  await notesHandler({ method: 'GET', headers: { authorization: 'verified judge' }, query: { noteId } }, response);
+  const [judgeUrl, judgeRequest] = request.mock.calls.at(-1).arguments;
+  assert.equal(judgeUrl.searchParams.get('owner_id'), `eq.${userId}`);
+  assert.equal(judgeRequest.headers.apikey, 'local-test-key');
+  assert.equal(judgeRequest.headers.Authorization, undefined);
   request.mock.mockImplementation(async () => new Response('local-test-key', { status: 401 }));
   await notesHandler({ method: 'GET', headers: authenticated }, response);
   assert.equal(status, 503);
   assert.equal(JSON.stringify(body).includes('local-test-key'), false);
+});
+
+test('stage four self-check sends the intended HTTP methods', async t => {
+  const denied = status => Response.json({ error: 'denied' }, { status });
+  const request = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url.pathname === '/api/notes') return denied(401);
+    if (url.pathname === '/data.json') return new Response('', { status: 404 });
+    if (url.pathname === '/aleph.json') return Response.json({ step: 4, repoUrl: 'test-repo' });
+    if (url.pathname === '/') return new Response('test', { headers: { 'X-Content-Type-Options': 'nosniff' } });
+    return Response.json({ code: '42501' }, { status: 401 });
+  });
+  const checks = await runAttackChecks({ ...config, step: 4, repoUrl: 'test-repo',
+    identityProvider: { issuer: 'https://test.example.com/auth/v1' } });
+  assert.deepEqual(request.mock.calls.map(call => call.arguments[1].method ?? 'GET'),
+    ['GET', 'GET', 'GET', 'GET', 'POST', 'GET']);
+  assert.equal(checks.length, 6);
+  assert.ok(checks.every(check => check.observed.endsWith('기대 결과 확인')));
 });
 
 test('first attack check reads public data.json without credentials', async () => {

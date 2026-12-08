@@ -1,3 +1,5 @@
+import { supabaseUrl, supabasePublishableKey } from './auth-config.js';
+
 const loginForm = document.querySelector('#login');
 const vault = document.querySelector('#vault');
 const logout = document.querySelector('#logout');
@@ -12,8 +14,8 @@ else statusText.textContent = '로그인 도구를 불러올 수 없습니다. �
 
 function start() {
   const supabase = window.supabase.createClient(
-    'https://jukxsakmxrdgipssitcv.supabase.co',
-    'sb_publishable_sLMusvYfKPF13uVg0vQD2A_2j3EnS9H',
+    supabaseUrl,
+    supabasePublishableKey,
     { auth: { detectSessionInUrl: false } },
   );
   let session = null;
@@ -84,7 +86,14 @@ function start() {
     const current = ++listRequest;
     try {
       const notes = await request('/api/notes');
-      if (current === listRequest && session) list.replaceChildren(...notes.map(noteItem));
+      if (current !== listRequest || !session) return;
+      if (notes.length) {
+        list.replaceChildren(...notes.map(noteItem));
+      } else {
+        const empty = document.createElement('li');
+        empty.textContent = '아직 등록된 내 메모가 없습니다.';
+        list.replaceChildren(empty);
+      }
     } catch (error) {
       if (current === listRequest && session) statusText.textContent = error.message;
     }

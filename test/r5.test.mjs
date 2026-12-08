@@ -69,8 +69,8 @@ test('notes API requires a login and applies verified ownership', async t => {
   assert.equal(url.pathname, '/rest/v1/defense_notes');
   assert.equal(url.searchParams.get('owner_id'), `eq.${userId}`);
   assert.equal(url.searchParams.has('or'), false);
-  assert.match(options.headers.apikey, /^sb_publishable_/u);
-  assert.equal(options.headers.Authorization, authenticated.authorization);
+  assert.equal(options.headers.apikey, 'local-test-key');
+  assert.equal(options.headers.Authorization, undefined);
   assert.equal(options.redirect, 'error');
   assert.equal(status, 200);
   assert.equal(headers.get('Cache-Control'), 'no-store');

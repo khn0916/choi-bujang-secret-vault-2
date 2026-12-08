@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import config from '../aleph.config.json' with { type: 'json' };
 import { createLoginVerifier } from '../src/verify-login.mjs';
-import { supabasePublishableKey } from '../public/auth-config.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const select = 'id:note_id,title,body:content,owner_id';
@@ -61,14 +60,14 @@ export function createNotesHandler({
       }
 
       const project = new URL(databaseUrl());
-      const apiKey = user.kind === 'student' ? supabasePublishableKey : secretKey();
+      const apiKey = secretKey();
       if (!apiKey || project.origin !== new URL(config.identityProvider.issuer).origin) {
         return fail(503, '자료실을 연결할 수 없습니다.');
       }
-      const endpoint = new URL('/rest/v1/defense_notes', project);
+      const endpoint = new URL(config.originalApiUrl);
+      if (endpoint.origin !== project.origin) return fail(503, '자료실을 연결할 수 없습니다.');
       endpoint.searchParams.set('select', select);
       const headers = { apikey: apiKey, Accept: 'application/json' };
-      if (user.kind === 'student') headers.Authorization = authorization;
       const request = { method: req.method, headers, redirect: 'error', signal: AbortSignal.timeout(5000) };
       if (isItem) endpoint.searchParams.set('note_id', `eq.${id}`);
       if (req.method !== 'POST') endpoint.searchParams.set('owner_id', `eq.${userId}`);

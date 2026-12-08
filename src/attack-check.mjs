@@ -3,7 +3,7 @@
 import { supabasePublishableKey } from '../public/auth-config.js';
 
 export async function runAttackChecks(config) {
-  if (![1, 2, 3, 4].includes(config.step)) {
+  if (![1, 2, 3, 4, 5].includes(config.step)) {
     throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   }
   let app;
@@ -50,8 +50,12 @@ export async function runAttackChecks(config) {
           denied(createResult, createData)),
       );
     }
-    if (config.step === 4) {
-      const url = new URL('/rest/v1/defense_notes?select=note_id&limit=1', config.identityProvider.issuer);
+    if (config.step >= 4) {
+      const url = config.step === 5
+        ? new URL(config.originalApiUrl)
+        : new URL('/rest/v1/defense_notes', config.identityProvider.issuer);
+      url.searchParams.set('select', 'note_id');
+      url.searchParams.set('limit', '1');
       const [direct] = await Promise.allSettled([fetch(url, {
         headers: { apikey: supabasePublishableKey },
         redirect: 'error',

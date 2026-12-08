@@ -1,7 +1,9 @@
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
 export async function runAttackChecks(config) {
-  if (config.step !== 1) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
+  if (![1, 2].includes(config.step)) {
+    throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
+  }
   let app;
   try {
     app = new URL(config.publicAppUrl);
@@ -13,9 +15,29 @@ export async function runAttackChecks(config) {
     throw new Error('aleph.config.json의 실제 배포 주소를 먼저 넣어 주세요.');
   }
   if (typeof config.sampleMarker !== 'string' || !config.sampleMarker) throw new Error('가상 메모의 확인 표시를 넣어 주세요.');
-  const response = await fetch(new URL('/data.json', app), {
+  const request = path => fetch(new URL(path, app), {
     redirect: 'error', signal: AbortSignal.timeout(10000),
   });
+  if (config.step === 2) {
+    const [staticResult, apiResult, homeResult, identityResult] = await Promise.allSettled(
+      ['/data.json', '/api/notes', '/', '/aleph.json'].map(request),
+    );
+    const staticData = await responseJson(staticResult);
+    const apiData = await responseJson(apiResult);
+    const identity = await responseJson(identityResult);
+    const noStaticNotes = staticResult.value?.status === 404
+      || (Array.isArray(staticData?.notes) && staticData.notes.length === 0);
+    const nosniff = homeResult.value?.ok
+      && homeResult.value.headers.get('x-content-type-options') === 'nosniff';
+    return [
+      check('static_notes_removed', '정적 자료 HTTP 404 또는 메모 0건', staticResult, noStaticNotes),
+      check('server_notes_available', '서버 API에서 가상 메모 4건', apiResult, apiData?.notes?.length === 4),
+      check('home_nosniff', '첫 화면에 nosniff 헤더 표시', homeResult, nosniff),
+      check('deployment_identity', '2단계 배포 식별 정보와 저장소 주소 확인',
+        identityResult, identity?.step === 2 && identity.repoUrl === config.repoUrl),
+    ];
+  }
+  const response = await request('/data.json');
   let visible = false;
   if (response.ok) {
     try {
@@ -28,4 +50,20 @@ export async function runAttackChecks(config) {
   }
   return [{ attackId: 'anonymous_note_read', expected: '비로그인 화면에서 가상 메모를 확인',
     observed: visible ? '비로그인 요청에서 공개 가상 메모 확인 표시가 보임' : `비로그인 요청에서 확인 표시가 보이지 않음 (HTTP ${response.status})` }];
+}
+
+async function responseJson(result) {
+  if (!result.value?.ok) return null;
+  try {
+    return await result.value.json();
+  } catch {
+    return null;
+  }
+}
+
+function check(attackId, expected, result, passed) {
+  const observed = result.status === 'rejected'
+    ? '네트워크 오류로 확인하지 못함'
+    : `HTTP ${result.value.status} · ${passed ? '기대 결과 확인' : '기대 결과 미확인'}`;
+  return { attackId, expected, observed };
 }

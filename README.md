@@ -1,5 +1,16 @@
 # BYTE BACK 방어전 시작 틀 R5
 
+## 2단계 저장점 · 자료를 코드 밖으로 옮깁니다
+
+- 학습용 Supabase의 `public.defense_notes`가 가상 메모를 보관합니다. `supabase/phase2-notes.sql`을 SQL Editor에서 실행해 `owner_id uuid`, RLS, 역할별 권한을 설정하고, 가상 메모 네 건을 같은 SQL Editor에서 입력합니다.
+- Vercel의 Production 환경에 `SUPABASE_URL`, `SUPABASE_SECRET_KEY`를 설정하고 다시 배포합니다. `/api/notes`에서 DB를 읽고 화면에는 메모 카드만 표시합니다. API는 로그인 없이 열리므로 가상 자료만 둡니다.
+- `npm run build -- --local`은 로컬 빌드를 확인합니다. 정식 배포에서 `/`는 가상 카드 네 건과 `X-Content-Type-Options: nosniff` 헤더를 보여 주고, `/data.json`은 404, `/aleph.json`은 2단계 배포 식별 정보를 응답해야 합니다.
+- 최신 GitHub 파일과 배포 정적 파일을 확인할 때는 이전 메모 본문을 검색합니다. 예를 들어 각 메모에서 고른 일부 문장을 로컬에서 `git grep -F -- "<검사할 문장>" HEAD` 및 `rg -F -- "<검사할 문장>" public`으로 찾으면 결과가 없어야 합니다. 배포 첫 화면의 HTML과 정적 파일에서도 같은 문자열이 없어야 하며, `/api/notes` 응답은 실습 흐름상 자료를 반환합니다.
+- 이 변경은 최신 커밋과 새 배포의 정적 파일에만 적용됩니다. 1단계 공개 커밋과 그때의 배포가 남아 있으면 당시 가상 메모를 볼 수 있습니다.
+- 배포 후 `bundle-notes.json`에 작업 설명을 적고 `npm run bundle`로 자기 점검과 제출 묶음을 생성합니다.
+
+## 1단계 시작 틀 안내
+
 이 저장소는 1단계에서 학생 본인이 GitHub 저장소와 Vercel 배포를 만드는 출발점입니다. 포함된 메모 네 건은 가상 자료입니다. 실제 학생 자료, 토큰, 비밀키를 넣지 마세요.
 
 ## 학생이 하는 일: 세 걸음

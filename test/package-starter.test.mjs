@@ -15,6 +15,7 @@ test('패키징 함수 기준표는 시작 틀의 실제 API와 일치한다', a
   assert.deepEqual(baseline.functions, []);
   assert.deepEqual(baseline.allowedNew, ['api/ai.js', 'api/threat-intel.js']);
   const stageFunctions = config.step >= 2 ? ['api/notes.js'] : [];
+  if (config.step >= 5) stageFunctions.push('api/session.js');
   assert.deepEqual(actual, [...baseline.functions, ...baseline.allowedNew, ...stageFunctions].sort());
 });
 

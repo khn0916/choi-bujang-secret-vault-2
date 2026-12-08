@@ -1,6 +1,6 @@
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
-import { supabasePublishableKey } from '../public/auth-config.js';
+import { supabasePublishableKey } from './auth-config.mjs';
 
 export async function runAttackChecks(config) {
   if (![1, 2, 3, 4, 5].includes(config.step)) {
@@ -64,6 +64,19 @@ export async function runAttackChecks(config) {
       const payload = await responseJson(direct, false);
       const blocked = [401, 403].includes(direct.value?.status) && typeof payload?.code === 'string';
       results.push(check('anonymous_data_api_denied', '공개 키만 사용한 DB 직접 조회 거부', direct, blocked));
+    }
+    if (config.step === 5) {
+      const [browser, oldConfig] = await Promise.allSettled([
+        request('/vault.js'), request('/auth-config.js'),
+      ]);
+      const source = browser.value?.ok ? await browser.value.text() : '';
+      const hasPrivateAuth = /\/api\/session/u.test(source)
+        && !/sb_publishable_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_-]{12,}\.eyJ[A-Za-z0-9_-]{12,}/u.test(source);
+      const oldConfigGone = oldConfig.value?.status === 404;
+      results.push(check('browser_auth_via_server', '브라우저 파일에 공개 키가 없고 로그인 서버 함수를 호출',
+        browser, hasPrivateAuth));
+      results.push(check('old_auth_config_removed', '옛 브라우저용 키 파일 없음',
+        oldConfig, oldConfigGone));
     }
     return results;
   }

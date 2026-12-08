@@ -3,6 +3,7 @@
 ## 5단계 저장점 · 자료 요청을 서버 한곳으로 모읍니다
 
 - 브라우저에서 가상 메모를 조회·추가·수정·삭제하는 경로는 `/api/notes`와 `/api/notes/:id`입니다. 모든 메모 요청은 토큰과 소유자를 확인한 뒤 서버 전용 설정으로 Supabase에 접근합니다.
+- 로그인·세션 갱신·로그아웃은 동일 출처의 `POST /api/session`을 사용합니다. Vercel 함수가 Supabase Auth를 부르고 브라우저에는 Secure·HttpOnly 쿠키를 설정합니다. 화면 파일에는 Supabase 공개 키가 없습니다. 이전 버전에서 로그인한 브라우저는 한 번 다시 로그인합니다.
 - 서버 배포를 확인한 뒤 `supabase/phase5-server-only.sql`로 학습용 메모 테이블과 그 시퀀스에서 `PUBLIC`, `anon`, `authenticated` 권한을 회수합니다. 기존 RLS 정책과 서버 역할의 권한은 유지합니다.
 - SQL 적용 전후에는 `information_schema.role_table_grants`와 `has_table_privilege`로 메모 테이블 권한을 비교합니다. 일반 브라우저에서는 학습 계정으로 로그인해 메모 기능을 확인합니다. 비로그인 요청과 원본 자료 주소의 직접 요청은 거부되어야 합니다.
 - `npm run build -- --local`로 빌드하고, 배포 후 `npm run bundle`로 익명 요청의 차단과 배포 식별 정보·응답 헤더를 점검합니다.

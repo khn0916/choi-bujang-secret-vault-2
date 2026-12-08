@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import { deploymentIdentity } from '../scripts/deployment-identity.mjs';
 import { runAttackChecks } from '../src/attack-check.mjs';
 import { createNotesHandler } from '../api/notes.js';
+import { createSessionHandler } from '../api/session.js';
+import { accessCookie, refreshCookie } from '../src/browser-session.mjs';
+import projectConfig from '../aleph.config.json' with { type: 'json' };
 
 const config = {
   step: 1,
@@ -109,6 +112,62 @@ test('notes API requires a login and applies verified ownership', async t => {
   await notesHandler({ method: 'GET', headers: authenticated }, response);
   assert.equal(status, 503);
   assert.equal(JSON.stringify(body).includes('local-test-key'), false);
+
+  const previousRequests = request.mock.callCount();
+  await notesHandler({ method: 'DELETE', headers: { cookie: `${accessCookie}=test-session` },
+    query: { noteId } }, response);
+  assert.equal(status, 403);
+  assert.equal(request.mock.callCount(), previousRequests);
+});
+
+test('same-origin login keeps the Supabase session in HttpOnly cookies', async () => {
+  const header = new Map();
+  let status;
+  let body;
+  const response = {
+    setHeader: (name, value) => header.set(name, value),
+    status: code => {
+      status = code;
+      return { json: payload => { body = payload; } };
+    },
+  };
+  const session = { access_token: 'fixture-access', refresh_token: 'fixture-refresh', expires_in: 3600 };
+  let signInCalls = 0;
+  let signedOut;
+  const handler = createSessionHandler(() => ({
+    async signInWithPassword() {
+      signInCalls++;
+      return { data: { session } };
+    },
+    async refreshSession() { return { data: { session } }; },
+    async getUser() { return { data: { user: {} } }; },
+    admin: { async signOut(token, scope) { signedOut = [token, scope]; } },
+  }));
+  const login = { action: 'login', email: 'test@example.invalid', password: 'fixture' };
+  await handler({ method: 'POST', body: login,
+    headers: { origin: 'https://unrelated.example' } }, response);
+  assert.equal(status, 403);
+  assert.equal(signInCalls, 0);
+
+  const origin = projectConfig.publicAppUrl;
+  const post = (action, cookie) => handler({
+    method: 'POST', body: { ...login, action }, headers: { origin, cookie },
+  }, response);
+  await post('login');
+  assert.equal(status, 200);
+  assert.deepEqual(body, { signedIn: true });
+  assert.equal(header.get('Cache-Control'), 'no-store');
+  const cookies = header.get('Set-Cookie');
+  assert.ok(cookies[0].startsWith(`${accessCookie}=${session.access_token};`));
+  assert.ok(cookies[1].startsWith(`${refreshCookie}=${session.refresh_token};`));
+  assert.ok(cookies.every(cookie => cookie.includes('Path=/; Secure; HttpOnly; SameSite=Strict')));
+
+  await post('resume', `${refreshCookie}=${session.refresh_token}`);
+  assert.deepEqual(body, { signedIn: true });
+  await post('logout', `${accessCookie}=${session.access_token}`);
+  assert.deepEqual(signedOut, [session.access_token, 'local']);
+  assert.deepEqual(body, { signedIn: false });
+  assert.ok(header.get('Set-Cookie').every(cookie => cookie.endsWith('Max-Age=0')));
 });
 
 test('stage four self-check sends the intended HTTP methods', async t => {

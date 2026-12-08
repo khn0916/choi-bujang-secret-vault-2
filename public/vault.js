@@ -1,5 +1,3 @@
-import { supabaseUrl, supabasePublishableKey } from './auth-config.js';
-
 const loginForm = document.querySelector('#login');
 const vault = document.querySelector('#vault');
 const logout = document.querySelector('#logout');
@@ -9,16 +7,16 @@ const cancelEdit = document.querySelector('#cancel-edit');
 const list = document.querySelector('#notes');
 const statusText = document.querySelector('#status');
 
-if (window.supabase) start();
-else statusText.textContent = '로그인 도구를 불러올 수 없습니다. 페이지를 새로고침해 주세요.';
+start();
 
 function start() {
-  const supabase = window.supabase.createClient(
-    supabaseUrl,
-    supabasePublishableKey,
-    { auth: { detectSessionInUrl: false } },
-  );
-  let session = null;
+  try {
+    localStorage.removeItem('sb-jukxsakmxrdgipssitcv-auth-token');
+  } catch {
+    // Some browsers disable local storage. Server sessions still work.
+  }
+  let signedIn = false;
+  let resuming;
   let editing = null;
   let listRequest = 0;
 
@@ -29,16 +27,45 @@ function start() {
     cancelEdit.hidden = true;
   }
 
-  async function request(path, method = 'GET', body) {
-    if (!session) throw new Error('로그인이 필요합니다.');
-    const headers = { Authorization: `Bearer ${session.access_token}` };
-    if (body) headers['Content-Type'] = 'application/json';
-    const response = await fetch(path, {
-      method, headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store',
-    });
+  async function readResponse(response) {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || '자료 요청을 처리할 수 없습니다.');
     return data;
+  }
+
+  function send(path, method, body) {
+    return fetch(path, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+      cache: 'no-store',
+      redirect: 'error',
+    });
+  }
+
+  async function sessionAction(action, fields) {
+    const response = await send('/api/session', 'POST', { action, ...fields });
+    return readResponse(response);
+  }
+
+  function resume() {
+    resuming ??= sessionAction('resume').finally(() => { resuming = undefined; });
+    return resuming;
+  }
+
+  async function request(path, method = 'GET', body) {
+    if (!signedIn) throw new Error('로그인이 필요합니다.');
+    let response = await send(path, method, body);
+    if (response.status === 401 && signedIn) {
+      const current = await resume();
+      if (!current.signedIn) {
+        setSignedIn(false);
+        statusText.textContent = '로그인이 만료되었습니다. 다시 로그인해 주세요.';
+        throw new Error('로그인이 필요합니다.');
+      }
+      if (signedIn) response = await send(path, method, body);
+    }
+    return readResponse(response);
   }
 
   function noteItem(note) {
@@ -69,9 +96,9 @@ function start() {
           await request(`/api/notes/${note.id}`, 'DELETE');
           if (editing === note.id) resetEditor();
           await refresh();
-          if (session) statusText.textContent = '메모를 삭제했습니다.';
+          if (signedIn) statusText.textContent = '메모를 삭제했습니다.';
         } catch (error) {
-          if (session) statusText.textContent = error.message;
+          if (signedIn) statusText.textContent = error.message;
         } finally {
           remove.disabled = false;
         }
@@ -86,7 +113,7 @@ function start() {
     const current = ++listRequest;
     try {
       const notes = await request('/api/notes');
-      if (current !== listRequest || !session) return;
+      if (current !== listRequest || !signedIn) return;
       if (notes.length) {
         list.replaceChildren(...notes.map(noteItem));
       } else {
@@ -95,48 +122,46 @@ function start() {
         list.replaceChildren(empty);
       }
     } catch (error) {
-      if (current === listRequest && session) statusText.textContent = error.message;
+      if (current === listRequest && signedIn) statusText.textContent = error.message;
     }
   }
 
-  supabase.auth.onAuthStateChange((event, nextSession) => {
-    const previousUser = session?.user.id;
-    session = nextSession;
-    const nextUser = session?.user.id;
-    loginForm.hidden = Boolean(session);
-    vault.hidden = !session;
-    if (previousUser !== nextUser || !session) {
-      ++listRequest;
-      list.replaceChildren();
-      resetEditor();
-      statusText.textContent = '';
-    }
-    if (session && (previousUser !== nextUser || event === 'INITIAL_SESSION')) void refresh();
-  });
+  function setSignedIn(nextState) {
+    signedIn = nextState;
+    loginForm.hidden = signedIn;
+    vault.hidden = !signedIn;
+    ++listRequest;
+    list.replaceChildren();
+    resetEditor();
+    statusText.textContent = '';
+    if (signedIn) void refresh();
+  }
 
+  const loginButton = loginForm.querySelector('button');
+  loginButton.disabled = true;
   loginForm.addEventListener('submit', async event => {
     event.preventDefault();
-    const submit = loginForm.querySelector('button');
     const email = loginForm.elements.email.value.trim();
     const password = loginForm.elements.password.value;
-    submit.disabled = true;
+    loginButton.disabled = true;
     statusText.textContent = '';
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw error;
+      const result = await sessionAction('login', { email, password });
+      setSignedIn(result.signedIn);
     } catch (error) {
       statusText.textContent = `로그인 실패: ${error.message}`;
     } finally {
       loginForm.elements.password.value = '';
-      submit.disabled = false;
+      loginButton.disabled = false;
     }
   });
 
   logout.addEventListener('click', async () => {
     logout.disabled = true;
     try {
-      const { error } = await supabase.auth.signOut({ scope: 'local' });
-      if (error) throw error;
+      if (resuming) await resuming.catch(() => {});
+      await sessionAction('logout');
+      setSignedIn(false);
     } catch (error) {
       statusText.textContent = `로그아웃 실패: ${error.message}`;
     } finally {
@@ -152,14 +177,17 @@ function start() {
     save.disabled = true;
     try {
       await request(id ? `/api/notes/${id}` : '/api/notes', id ? 'PUT' : 'POST', fields);
-      if (!session) return;
+      if (!signedIn) return;
       resetEditor();
       await refresh();
-      if (session) statusText.textContent = id ? '메모를 수정했습니다.' : '메모를 추가했습니다.';
+      if (signedIn) statusText.textContent = id ? '메모를 수정했습니다.' : '메모를 추가했습니다.';
     } catch (error) {
-      if (session) statusText.textContent = error.message;
+      if (signedIn) statusText.textContent = error.message;
     } finally {
       save.disabled = false;
     }
   });
+  void resume().then(result => setSignedIn(result.signedIn)).catch(() => {
+    statusText.textContent = '로그인 상태를 확인할 수 없습니다.';
+  }).finally(() => { loginButton.disabled = false; });
 }

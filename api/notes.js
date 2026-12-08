@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import config from '../aleph.config.json' with { type: 'json' };
 import { createLoginVerifier } from '../src/verify-login.mjs';
+import { accessCookie, sameOrigin, sessionCookie } from '../src/browser-session.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const select = 'id:note_id,title,body:content,owner_id';
@@ -34,8 +35,13 @@ export function createNotesHandler({
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     const fail = (status, error) => res.status(status).json({ error });
-    const authorization = req.headers?.authorization;
+    const explicitAuthorization = req.headers?.authorization;
+    const cookieToken = explicitAuthorization ? null : sessionCookie(req, accessCookie);
+    const authorization = explicitAuthorization || (cookieToken ? `Bearer ${cookieToken}` : null);
     if (!authorization) return fail(401, '로그인이 필요합니다.');
+    if (cookieToken && req.method !== 'GET' && !sameOrigin(req)) {
+      return fail(403, '허용되지 않은 요청입니다.');
+    }
 
     try {
       const user = await verify(authorization);

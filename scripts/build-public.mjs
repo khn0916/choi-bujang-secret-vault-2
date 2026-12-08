@@ -16,9 +16,11 @@ if (config.step === 1) {
 } else {
   await rm(output, { force: true });
 }
-if (config.step >= 3) {
+if (config.step >= 3 && config.step < 5) {
   await copyFile(resolve(root, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'),
     resolve(root, 'public', 'supabase.js'));
+} else {
+  await rm(resolve(root, 'public', 'supabase.js'), { force: true });
 }
 if (!process.argv.includes('--local')) {
   const identity = deploymentIdentity(process.env, config);

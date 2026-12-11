@@ -4,6 +4,7 @@ import { deploymentIdentity } from '../scripts/deployment-identity.mjs';
 import { runAttackChecks } from '../src/attack-check.mjs';
 import { createNotesHandler } from '../api/notes.js';
 import { createSessionHandler } from '../api/session.js';
+import { createNoticesHandler } from '../api/notices.js';
 import { accessCookie, refreshCookie } from '../src/browser-session.mjs';
 import projectConfig from '../aleph.config.json' with { type: 'json' };
 
@@ -51,7 +52,9 @@ test('notes API requires a login and applies verified ownership', async t => {
   const userId = 'b2348dea-29f0-4592-a2a7-0cba67c15f9b';
   const notesHandler = createNotesHandler({
     verify: async authorization => {
-      if (authorization === 'verified session') return { kind: 'student', userId };
+      if (authorization === 'verified session' || authorization === 'Bearer fixture-access') {
+        return { kind: 'student', userId };
+      }
       if (authorization === 'verified judge') return { kind: 'judge', userId };
       return null;
     },
@@ -68,6 +71,9 @@ test('notes API requires a login and applies verified ownership', async t => {
   assert.equal(status, 401);
   assert.equal(request.mock.callCount(), 0);
   await notesHandler({ method: 'GET', headers: authenticated }, response);
+  assert.equal(status, 403);
+  assert.equal(request.mock.callCount(), 0);
+  await notesHandler({ method: 'GET', headers: { cookie: `${accessCookie}=fixture-access` } }, response);
   const [url, options] = request.mock.calls[0].arguments;
   assert.equal(url.pathname, '/rest/v1/defense_notes');
   assert.equal(url.searchParams.get('owner_id'), `eq.${userId}`);
@@ -109,7 +115,7 @@ test('notes API requires a login and applies verified ownership', async t => {
   assert.equal(judgeRequest.headers.apikey, 'local-test-key');
   assert.equal(judgeRequest.headers.Authorization, undefined);
   request.mock.mockImplementation(async () => new Response('local-test-key', { status: 401 }));
-  await notesHandler({ method: 'GET', headers: authenticated }, response);
+  await notesHandler({ method: 'GET', headers: authenticated, query: { noteId } }, response);
   assert.equal(status, 503);
   assert.equal(JSON.stringify(body).includes('local-test-key'), false);
 
@@ -118,6 +124,22 @@ test('notes API requires a login and applies verified ownership', async t => {
     query: { noteId } }, response);
   assert.equal(status, 403);
   assert.equal(request.mock.callCount(), previousRequests);
+});
+
+test('announcements require a verified login and reject writes', async () => {
+  const notices = createNoticesHandler(async token => token === 'fixture-session' ? { kind: 'student' } : null);
+  let status;
+  let body;
+  const res = { setHeader() {}, status(code) { status = code; return this; }, json(value) { body = value; } };
+  await notices({ method: 'GET' }, res);
+  assert.equal(status, 401);
+  const headers = { authorization: 'fixture-session' };
+  await notices({ method: 'GET', headers }, res);
+  assert.equal(status, 200);
+  assert.equal(body[0].id, 'class-notice');
+  await notices({ method: 'PUT', headers, body: { role: 'instructor' } }, res);
+  assert.equal(status, 403);
+  assert.equal(Array.isArray(body), false);
 });
 
 test('same-origin login keeps the Supabase session in HttpOnly cookies', async () => {

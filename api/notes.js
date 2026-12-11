@@ -1,11 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import config from '../aleph.config.json' with { type: 'json' };
-import { createLoginVerifier } from '../src/verify-login.mjs';
 import { accessCookie, sameOrigin, sessionCookie } from '../src/browser-session.mjs';
+import { verifyApplicationLogin } from '../src/application-login.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const select = 'id:note_id,title,body:content,owner_id';
-let verifier;
 
 function noteFields(payload, requireBoth) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
@@ -24,10 +23,7 @@ function serialize({ id, title, body }) {
 }
 
 export function createNotesHandler({
-  verify = authorization => {
-    verifier ??= createLoginVerifier({ config, supabaseSecretKey: process.env.SUPABASE_SECRET_KEY });
-    return verifier(authorization);
-  },
+  verify = verifyApplicationLogin,
   databaseUrl = () => process.env.SUPABASE_URL,
   secretKey = () => process.env.SUPABASE_SECRET_KEY,
 } = {}) {
@@ -52,6 +48,9 @@ export function createNotesHandler({
 
       const id = req.query?.noteId;
       const isItem = id !== undefined;
+      if (!isItem && explicitAuthorization && req.method === 'GET') {
+        return fail(403, '메모 한 건을 지정해 주세요.');
+      }
       const methods = isItem ? ['GET', 'PUT', 'DELETE'] : ['GET', 'POST'];
       if (!methods.includes(req.method)) {
         res.setHeader('Allow', methods.join(', '));

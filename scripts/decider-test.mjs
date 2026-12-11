@@ -48,6 +48,20 @@ export async function checkDecider({ decide, ruleIds }) {
         signals: { ...normal.signals, region: 'foreign' } }, decision: 'allow' },
     );
   }
+  if (ruleIds.includes('resource_scope')) {
+    checks.push(
+      { name: '메모 전체 목록', request: { ...normal, requestId: randomUUID(),
+        path: '/notes', route: 'GET /notes' }, decision: 'deny', reasonCode: 'route_not_allowed' },
+      { name: '반 공지 조회', request: { ...normal, requestId: randomUUID(),
+        service: 'notices', path: '/api/notices', route: 'GET /api/notices' }, decision: 'allow' },
+      { name: '반 공지 수정', request: { ...normal, requestId: randomUUID(), service: 'notices',
+        method: 'PUT', path: '/api/notices', route: 'PUT /api/notices' },
+      decision: 'deny', reasonCode: 'route_not_allowed' },
+      { name: '강사 자료', request: { ...normal, requestId: randomUUID(),
+        service: 'instructor', path: '/instructor', route: 'GET /instructor' },
+      decision: 'deny', reasonCode: 'route_not_allowed' },
+    );
+  }
   const results = [];
   for (const item of checks) {
     const response = await decide(item.request);

@@ -5,7 +5,7 @@ import { decide, RULE_IDS } from './decider.mjs';
 import { checkDecider } from '../scripts/decider-test.mjs';
 
 export async function runAttackChecks(config) {
-  if (![1, 2, 3, 4, 5, 6, 7].includes(config.step)) {
+  if (![1, 2, 3, 4, 5, 6, 7, 8].includes(config.step)) {
     throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   }
   let app;
@@ -93,6 +93,12 @@ export async function runAttackChecks(config) {
         ['local_step_up_stale', '재인증이 오래됐으면 추가 확인'],
         ['local_unknown_signal', '출처를 확인하지 못한 신호만으로 추가 확인하지 않음'],
         ['local_region_only', '지역 변경만 있는 정상 접속 허용'],
+      );
+      if (config.step >= 8) checks.push(
+        ['local_collection_denied', '메모 전체 목록 거부'],
+        ['local_notice_read', '반 공지 읽기 허용'],
+        ['local_notice_write_denied', '반 공지 수정 거부'],
+        ['local_instructor_denied', '강사 자료 거부'],
       );
       results.push(...checks.map(([attackId, expected], index) => {
         const item = local[index];

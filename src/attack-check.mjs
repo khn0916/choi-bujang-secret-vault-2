@@ -3,9 +3,11 @@
 import { supabasePublishableKey } from './auth-config.mjs';
 import { decide, RULE_IDS } from './decider.mjs';
 import { checkDecider } from '../scripts/decider-test.mjs';
+import { detect } from './detect.mjs';
+import { checkDetection } from '../scripts/detect-test.mjs';
 
 export async function runAttackChecks(config) {
-  if (![1, 2, 3, 4, 5, 6, 7, 8].includes(config.step)) {
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9].includes(config.step)) {
     throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   }
   let app;
@@ -100,12 +102,25 @@ export async function runAttackChecks(config) {
         ['local_notice_write_denied', '반 공지 수정 거부'],
         ['local_instructor_denied', '강사 자료 거부'],
       );
-      results.push(...checks.map(([attackId, expected], index) => {
+      const policyChecks = checks.map(([attackId, expected], index) => {
         const item = local[index];
         return { attackId, expected, observed: item.passed
           ? `로컬 가상 요청 · ${item.decision} · ${item.reasonCode}`
           : '로컬 가상 요청에서 기대 결과 미확인' };
-      }));
+      });
+      results.push(...(config.step >= 9
+        ? [0, 1, 3, 8].map(index => policyChecks[index])
+        : policyChecks));
+    }
+    if (config.step >= 9) {
+      const detectionResults = await checkDetection(detect);
+      results.push(...detectionResults.map((item, index) => ({
+        attackId: `local_detection_${index + 1}`,
+        expected: item.name,
+        observed: item.passed
+          ? ['로컬 가상 사건', item.action, item.reasonCode].filter(Boolean).join(' · ')
+          : '로컬 가상 사건에서 기대 결과 미확인',
+      })));
     }
     return results;
   }

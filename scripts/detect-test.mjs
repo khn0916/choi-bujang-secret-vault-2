@@ -24,6 +24,11 @@ const cases = [
   expected: { action: 'observe' } },
   { name: '10분 밖으로 흩어진 조회 200건', events: reads(200,
     { intervalSeconds: 7 }), expected: { action: 'observe' } },
+  { name: '순서가 뒤바뀐 정확히 10분 범위의 조회 121건',
+    events: reads(121, { intervalSeconds: 5 }).reverse(), expected: {
+      action: 'propose_revocation', reasonCode: 'burst_read', subject } },
+  { name: '조회 120건과 수정 한 건', events: [...reads(120),
+    { ...reads(1)[0], method: 'PUT' }], expected: { action: 'observe' } },
 ];
 
 // This is a practice contract, not a live engine assertion or judge score.
@@ -33,7 +38,8 @@ export async function checkDetection(detect) {
   for (const item of cases) {
     const actual = await detect(item.events);
     const passed = isDeepStrictEqual(actual, item.expected);
-    results.push({ name: item.name, passed: Boolean(passed) });
+    results.push({ name: item.name, passed: Boolean(passed), action: actual?.action,
+      reasonCode: actual?.reasonCode });
   }
   return results;
 }
@@ -42,7 +48,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     const { detect } = await import('../src/detect.mjs');
     const results = await checkDetection(detect);
-    for (const item of results) process.stdout.write(`${item.passed ? '통과' : '확인 필요'} · ${item.name}\n`);
+    for (const item of results) {
+      const result = [item.action, item.reasonCode].filter(Boolean).join(' · ');
+      process.stdout.write(`${item.passed ? '통과' : '확인 필요'} · ${item.name} · ${result}\n`);
+    }
     process.stdout.write('가상 사건 연습이며 실제 접속 회수나 심판 통과 증거가 아닙니다.\n');
     if (results.some(item => !item.passed)) process.exitCode = 1;
   } catch (error) {

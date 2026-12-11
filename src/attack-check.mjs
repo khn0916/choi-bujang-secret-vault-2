@@ -5,7 +5,7 @@ import { decide, RULE_IDS } from './decider.mjs';
 import { checkDecider } from '../scripts/decider-test.mjs';
 
 export async function runAttackChecks(config) {
-  if (![1, 2, 3, 4, 5, 6].includes(config.step)) {
+  if (![1, 2, 3, 4, 5, 6, 7].includes(config.step)) {
     throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   }
   let app;
@@ -80,13 +80,20 @@ export async function runAttackChecks(config) {
       results.push(check('old_auth_config_removed', '옛 브라우저용 키 파일 없음',
         oldConfig, oldConfigGone));
     }
-    if (config.step === 6) {
+    if (config.step >= 6) {
       const local = await checkDecider({ decide, ruleIds: RULE_IDS });
       const checks = [
         ['local_device_registered', '등록 기기 요청 허용'],
         ['local_device_unregistered', '미등록 기기 요청 거부'],
         ['local_device_missing', '등록 상태 누락 요청 거부'],
       ];
+      if (config.step >= 7) checks.push(
+        ['local_suspicious_step_up', '복합 이상 접속에 추가 확인'],
+        ['local_step_up_verified', '유효한 재인증이 확인되면 허용'],
+        ['local_step_up_stale', '재인증이 오래됐으면 추가 확인'],
+        ['local_unknown_signal', '출처를 확인하지 못한 신호만으로 추가 확인하지 않음'],
+        ['local_region_only', '지역 변경만 있는 정상 접속 허용'],
+      );
       results.push(...checks.map(([attackId, expected], index) => {
         const item = local[index];
         return { attackId, expected, observed: item.passed

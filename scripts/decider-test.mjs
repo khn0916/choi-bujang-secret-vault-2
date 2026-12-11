@@ -39,6 +39,13 @@ export async function checkDecider({ decide, ruleIds }) {
       { name: '다시 확인한 복합 이상 접속', request: { ...suspicious,
         requestId: randomUUID(), stepUp: { verified: true, authAgeSeconds: 60 } },
       decision: 'allow' },
+      { name: '재인증 시각이 오래된 복합 이상 접속', request: { ...suspicious,
+        requestId: randomUUID(), stepUp: { verified: true, authAgeSeconds: 901 } },
+      decision: 'step_up', reasonCode: 'step_up_required' },
+      { name: '출처를 확인하지 못한 신호', request: { ...suspicious, requestId: randomUUID(),
+        signals: { ...suspicious.signals, source: 'none' } }, decision: 'allow' },
+      { name: '지역만 다른 정상 접속', request: { ...normal, requestId: randomUUID(),
+        signals: { ...normal.signals, region: 'foreign' } }, decision: 'allow' },
     );
   }
   const results = [];

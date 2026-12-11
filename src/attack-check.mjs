@@ -45,14 +45,10 @@ export async function runAttackChecks(config) {
       results.push(check('server_notes_available', '서버 API에서 가상 메모 4건',
         apiResult, apiData?.notes?.length === 4));
     } else {
-      const [createResult] = await Promise.allSettled([request('/api/notes', 'POST')]);
-      const createData = await responseJson(createResult, false);
-      results.push(
-        check('anonymous_list_denied', '비로그인 메모 목록 요청을 JSON 오류로 거부', apiResult,
-          denied(apiResult, apiData)),
-        check('anonymous_create_denied', '비로그인 메모 추가 요청을 JSON 오류로 거부', createResult,
-          denied(createResult, createData)),
-      );
+      results.push(check('anonymous_list_denied', '비로그인 메모 목록 요청을 JSON 오류로 거부',
+        apiResult, denied(apiResult, apiData)));
+      results.push(await checkWriteDenial(config.step, request, '/api/notes',
+        'anonymous_create_denied', '비로그인 메모 추가 요청을 JSON 오류로 거부'));
     }
     if (config.step >= 4) {
       const url = config.step >= 5
@@ -123,9 +119,8 @@ export async function runAttackChecks(config) {
       })));
     }
     if (config.step >= 10) {
-      const [restore] = await Promise.allSettled([request(config.restoreRoute, 'POST')]);
-      results.push(check('anonymous_restore_denied', '비로그인 복구 요청을 JSON 오류로 거부',
-        restore, denied(restore, await responseJson(restore, false))));
+      results.push(await checkWriteDenial(config.step, request, config.restoreRoute,
+        'anonymous_restore_denied', '비로그인 복구 요청을 JSON 오류로 거부'));
     }
     if (config.step >= 11) {
       const [manifest] = await Promise.allSettled([request('/manifest.webmanifest')]);
@@ -157,6 +152,12 @@ async function responseJson(result, successfulOnly = true) {
   } catch {
     return null;
   }
+}
+
+async function checkWriteDenial(step, request, path, attackId, expected) {
+  if (step >= 12) return { attackId, expected, observed: 'not_run' };
+  const [result] = await Promise.allSettled([request(path, 'POST')]);
+  return check(attackId, expected, result, denied(result, await responseJson(result, false)));
 }
 
 function denied(result, data) {

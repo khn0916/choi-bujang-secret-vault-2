@@ -250,3 +250,14 @@ test('first attack check reads public data.json without credentials', async () =
     globalThis.fetch = originalFetch;
   }
 });
+
+test('stage twelve self-check sends only read requests and records skipped writes', async t => {
+  const request = t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ error: 'fixture' }, { status: 401 }));
+  const checks = await runAttackChecks({ ...config, step: 12,
+    originalApiUrl: 'https://test.example.com/rest/v1/defense_notes', restoreRoute: '/api/restore' });
+  assert.ok(request.mock.callCount() > 0);
+  assert.ok(request.mock.calls.every(call => ['GET', 'HEAD'].includes(call.arguments[1].method ?? 'GET')));
+  assert.deepEqual(checks.filter(check => check.observed === 'not_run').map(check => check.attackId),
+    ['anonymous_create_denied', 'anonymous_restore_denied']);
+});

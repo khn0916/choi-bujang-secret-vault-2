@@ -1,6 +1,5 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isDeepStrictEqual } from 'node:util';
 
 const START = Date.UTC(2026, 9, 1, 0, 0, 0);
 const subject = 'learner_fixture';
@@ -37,8 +36,14 @@ export async function checkDetection(detect) {
   const results = [];
   for (const item of cases) {
     const actual = await detect(item.events);
-    const passed = isDeepStrictEqual(actual, item.expected);
-    results.push({ name: item.name, passed: Boolean(passed), action: actual?.action,
+    const expectedFields = Object.entries(item.expected);
+    const passed = actual !== null && typeof actual === 'object'
+      && Object.getPrototypeOf(actual) === Object.prototype
+      && Reflect.ownKeys(actual).filter(key => Object.prototype.propertyIsEnumerable.call(actual, key))
+        .length === expectedFields.length
+      && expectedFields.every(([key, value]) =>
+        Object.prototype.propertyIsEnumerable.call(actual, key) && actual[key] === value);
+    results.push({ name: item.name, passed, action: actual?.action,
       reasonCode: actual?.reasonCode });
   }
   return results;

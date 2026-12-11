@@ -17,5 +17,6 @@
     "POST /api/restore"
   ],
   "originalApiUrl": "https://jukxsakmxrdgipssitcv.supabase.co/rest/v1/defense_notes",
-  "restoreRoute": "/api/restore"
+  "restoreRoute": "/api/restore",
+  "submissionExplanation": "탈환 작전실에 배포 API 응답과 요청 ID, 확인 시각을 표시합니다.\n학생 판정·탐지 시험과 실제 회수·복구 상태를 구분합니다.\n실행하지 않은 공식 시험과 쓰기 요청은 미실행으로 기록합니다."
 }

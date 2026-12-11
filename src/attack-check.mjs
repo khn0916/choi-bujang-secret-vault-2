@@ -51,11 +51,11 @@ export async function runAttackChecks(config) {
         'anonymous_create_denied', '비로그인 메모 추가 요청을 JSON 오류로 거부'));
     }
     if (config.step >= 4) {
-      const url = config.step >= 5
+      const original = config.step >= 5
         ? new URL(config.originalApiUrl)
         : new URL('/rest/v1/defense_notes', config.identityProvider.issuer);
-      url.searchParams.set('select', 'note_id');
-      url.searchParams.set('limit', '1');
+      const url = new URL(`${original.pathname}${original.search || '?'}${original.search ? '&' : ''}select=note_id&limit=1`,
+        original.origin);
       const [direct] = await Promise.allSettled([fetch(url, {
         headers: { apikey: supabasePublishableKey },
         redirect: 'error',

@@ -17,6 +17,7 @@ test('패키징 함수 기준표는 시작 틀의 실제 API와 일치한다', a
   const stageFunctions = config.step >= 2 ? ['api/notes.js'] : [];
   if (config.step >= 5) stageFunctions.push('api/session.js');
   if (config.step >= 8) stageFunctions.push('api/notices.js');
+  if (config.step >= 10) stageFunctions.push('api/restore.js');
   assert.deepEqual(actual, [...baseline.functions, ...baseline.allowedNew, ...stageFunctions].sort());
 });
 

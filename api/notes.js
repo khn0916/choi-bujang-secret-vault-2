@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import config from '../aleph.config.json' with { type: 'json' };
 import { accessCookie, sameOrigin, sessionCookie } from '../src/browser-session.mjs';
 import { verifyApplicationLogin } from '../src/application-login.mjs';
+import { callRestoreRpc } from '../src/restore-storage.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const select = 'id:note_id,title,body:content,owner_id';
@@ -88,6 +89,17 @@ export function createNotesHandler({
           if (req.method === 'POST') {
             const newId = req.body.id ?? randomUUID();
             if (typeof newId !== 'string' || !uuid.test(newId)) return fail(400, '메모 ID는 UUID여야 합니다.');
+            if (user.kind === 'judge' && user.identity === 'b') {
+              const response = await callRestoreRpc(project, apiKey, 'defense_create_restore_fixture', {
+                p_id: newId, p_owner: userId, p_run: user.runId,
+                p_title: fields.title, p_content: fields.content,
+              });
+              if (response.status === 409) return fail(409, '이미 사용 중인 메모 ID입니다.');
+              if (!response.ok) return fail(503, '시험 메모 및 사본을 만들 수 없습니다.');
+              const id = await response.json();
+              if (id !== newId.toLowerCase()) return fail(503, '시험 메모가 일치하지 않습니다.');
+              return res.status(201).json({ id });
+            }
             fields.note_id = newId;
             fields.owner_id = userId;
           } else {

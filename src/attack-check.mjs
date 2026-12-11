@@ -7,7 +7,7 @@ import { detect } from './detect.mjs';
 import { checkDetection } from '../scripts/detect-test.mjs';
 
 export async function runAttackChecks(config) {
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9].includes(config.step)) {
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10].includes(config.step)) {
     throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   }
   let app;
@@ -114,13 +114,18 @@ export async function runAttackChecks(config) {
     }
     if (config.step >= 9) {
       const detectionResults = await checkDetection(detect);
-      results.push(...detectionResults.map((item, index) => ({
+      results.push(...detectionResults.slice(0, config.step >= 10 ? 7 : undefined).map((item, index) => ({
         attackId: `local_detection_${index + 1}`,
         expected: item.name,
         observed: item.passed
           ? ['로컬 가상 사건', item.action, item.reasonCode].filter(Boolean).join(' · ')
           : '로컬 가상 사건에서 기대 결과 미확인',
       })));
+    }
+    if (config.step >= 10) {
+      const [restore] = await Promise.allSettled([request(config.restoreRoute, 'POST')]);
+      results.push(check('anonymous_restore_denied', '비로그인 복구 요청을 JSON 오류로 거부',
+        restore, denied(restore, await responseJson(restore, false))));
     }
     return results;
   }

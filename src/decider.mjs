@@ -6,6 +6,9 @@ export const RULE_IDS = Object.freeze([DEVICE_REGISTERED, STEP_UP_REQUIRED, RESO
 
 function allowedResource({ service, method, path, route }) {
   if (typeof path !== 'string') return false;
+  if (service === 'restore') {
+    return method === 'POST' && path === '/api/restore' && route === 'POST /api/restore';
+  }
   if (service === 'notes' && ['GET', 'PUT', 'DELETE'].includes(method)) {
     const item = /^(\/api)?\/notes\/([A-Za-z0-9._~-]+)$/u.exec(path);
     return Boolean(item && !['.', '..', 'export', 'list', 'search', 'bulk'].includes(item[2].toLowerCase())

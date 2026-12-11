@@ -7,7 +7,7 @@ import { detect } from './detect.mjs';
 import { checkDetection } from '../scripts/detect-test.mjs';
 
 export async function runAttackChecks(config) {
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(config.step)) {
+  if (!Number.isInteger(config.step) || config.step < 1 || config.step > 12) {
     throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   }
   let app;

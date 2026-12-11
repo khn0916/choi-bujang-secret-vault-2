@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BYTE BACK | 탈환 작전실</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101a28; color: #ecf4ff; }
+    body { margin: 0; }
+    main { max-width: 1120px; margin: auto; padding: 34px clamp(16px, 5vw, 54px) 64px; }
+    a { color: #8ad8df; }
+    h1 { margin: 22px 0 8px; font-size: clamp(34px, 7vw, 56px); }
+    h2 { margin: 0 0 12px; font-size: 1.13rem; }
+    p { line-height: 1.6; color: #bfd0e5; }
+    .controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 22px 0; }
+    .controls p { margin: 0; }
+    button { font: inherit; font-weight: 700; background: #8ad8df; color: #102036; padding: 9px 14px;
+      border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+    button:disabled { opacity: .75; cursor: wait; }
+    dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; margin: 0 0 35px; }
+    dl div, .table { border: 1px solid #40576f; border-radius: 12px; background: #18273a; }
+    dl div { padding: 16px; }
+    dt { font-weight: 700; margin-bottom: 8px; }
+    dd { margin: 0; color: #bfd0e5; line-height: 1.6; overflow-wrap: anywhere; }
+    .table { overflow: auto; }
+    table { border-collapse: collapse; width: 100%; min-width: 720px; text-align: left; }
+    th, td { padding: 11px 14px; border-bottom: 1px solid #40576f; }
+    thead th { background: #23384e; }
+    td:nth-last-child(2) { overflow-wrap: anywhere; min-width: 8rem; }
+    tbody tr:last-child > * { border-bottom: 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <nav><a href="/">가상 자료실</a></nav>
+    <h1>탈환 작전실</h1>
+    <p>학생 점검 내역과 ALEPH SDP 엔진의 공식 판정을 확인합니다.</p>
+    <div class="controls">
+      <button id="run" type="button">자료실 API 점검</button>
+      <p id="status" role="status">아직 점검하지 않았습니다.</p>
+    </div>
+    <dl aria-label="방어 결과 요약">
+      <div><dt>판정기 규칙</dt><dd id="policy">미실행</dd></div>
+      <div><dt>탐지 사건</dt><dd id="detection">미실행</dd></div>
+      <div><dt>신원 회수</dt><dd>운영 엔진의 접속 회수 기록 미확인</dd></div>
+      <div><dt>정책 복구</dt><dd>복구 기준 9단계 저장점 <code>8801779</code> · 현재 복구 미실행</dd></div>
+    </dl>
+    <section aria-labelledby="checks">
+      <h2 id="checks">정상·금지 요청 점검표</h2>
+      <div class="table" role="region" aria-label="점검 결과" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">요청</th><th scope="col">기대 결과</th><th scope="col">실제 결과</th><th scope="col">요청 ID</th><th scope="col">확인 시각 (한국)</th></tr></thead>
+          <tbody id="results"></tbody>
+        </table>
+      </div>
+    </section>
+    <p>공식 총공세 41종 결과는 <a href="https://aleph-omega.vercel.app/defense">방어전 상황실</a>에서 확인합니다.</p>
+  </main>
+  <script src="/operations.js" type="module"></script>
+</body>
+</html>

@@ -3,6 +3,7 @@ import config from '../aleph.config.json' with { type: 'json' };
 import { accessCookie, sameOrigin, sessionCookie } from '../src/browser-session.mjs';
 import { verifyApplicationLogin } from '../src/application-login.mjs';
 import { callRestoreRpc } from '../src/restore-storage.mjs';
+import { verifyDeviceProof } from '../src/device-proof.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const select = 'id:note_id,title,body:content,owner_id';
@@ -25,6 +26,7 @@ function serialize({ id, title, body }) {
 
 export function createNotesHandler({
   verify = verifyApplicationLogin,
+  verifyDevice = verifyDeviceProof,
   databaseUrl = () => process.env.SUPABASE_URL,
   secretKey = () => process.env.SUPABASE_SECRET_KEY,
 } = {}) {
@@ -64,6 +66,8 @@ export function createNotesHandler({
           && (Object.hasOwn(req.body, 'owner_id') || Object.hasOwn(req.body, 'ownerId'))) {
         return fail(403, '메모 소유자는 변경할 수 없습니다.');
       }
+      const path = isItem ? `/api/notes/${id}` : '/api/notes';
+      if (!await verifyDevice(req, user, authorization, path)) return fail(403, '승인된 기기의 요청 서명이 필요합니다.');
 
       const project = new URL(databaseUrl());
       const apiKey = secretKey();

@@ -1,4 +1,5 @@
 import { requestAuthorization, verifyApplicationLogin } from '../src/application-login.mjs';
+import { verifyDeviceProof } from '../src/device-proof.mjs';
 
 const classNotice = Object.freeze({
   id: 'class-notice',
@@ -6,7 +7,7 @@ const classNotice = Object.freeze({
   body: '자료실에는 방어전 실습용 가상 자료만 보관합니다.',
 });
 
-export function createNoticesHandler(verify = verifyApplicationLogin) {
+export function createNoticesHandler(verify = verifyApplicationLogin, verifyDevice = verifyDeviceProof) {
   return async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -18,6 +19,9 @@ export function createNoticesHandler(verify = verifyApplicationLogin) {
       if (req.method !== 'GET') {
         res.setHeader('Allow', 'GET');
         return res.status(403).json({ error: '이 경로에서 공지를 변경할 수 없습니다.' });
+      }
+      if (!await verifyDevice(req, identity, authorization, '/api/notices')) {
+        return res.status(403).json({ error: '승인된 기기의 요청 서명이 필요합니다.' });
       }
       return res.status(200).json([classNotice]);
     } catch {

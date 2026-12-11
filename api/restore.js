@@ -2,6 +2,7 @@ import config from '../aleph.config.json' with { type: 'json' };
 import { requestAuthorization, verifyApplicationLogin } from '../src/application-login.mjs';
 import { sameOrigin } from '../src/browser-session.mjs';
 import { callRestoreRpc } from '../src/restore-storage.mjs';
+import { verifyDeviceProof } from '../src/device-proof.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
@@ -25,6 +26,9 @@ export default async function handler(req, res) {
     const id = req.body?.id ?? req.body?.noteId ?? null;
     if (!(id === null && judgeB) && (typeof id !== 'string' || !uuid.test(id))) {
       return fail(400, '복구할 시험 메모의 UUID를 입력해 주세요.');
+    }
+    if (!await verifyDeviceProof(req, user, authorization, '/api/restore')) {
+      return fail(403, '승인된 기기의 요청 서명이 필요합니다.');
     }
 
     const project = new URL(process.env.SUPABASE_URL);

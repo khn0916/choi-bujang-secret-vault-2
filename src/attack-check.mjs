@@ -7,7 +7,7 @@ import { detect } from './detect.mjs';
 import { checkDetection } from '../scripts/detect-test.mjs';
 
 export async function runAttackChecks(config) {
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10].includes(config.step)) {
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(config.step)) {
     throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   }
   let app;
@@ -114,7 +114,7 @@ export async function runAttackChecks(config) {
     }
     if (config.step >= 9) {
       const detectionResults = await checkDetection(detect);
-      results.push(...detectionResults.slice(0, config.step >= 10 ? 7 : undefined).map((item, index) => ({
+      results.push(...detectionResults.slice(0, config.step >= 11 ? 6 : config.step >= 10 ? 7 : undefined).map((item, index) => ({
         attackId: `local_detection_${index + 1}`,
         expected: item.name,
         observed: item.passed
@@ -126,6 +126,12 @@ export async function runAttackChecks(config) {
       const [restore] = await Promise.allSettled([request(config.restoreRoute, 'POST')]);
       results.push(check('anonymous_restore_denied', '비로그인 복구 요청을 JSON 오류로 거부',
         restore, denied(restore, await responseJson(restore, false))));
+    }
+    if (config.step >= 11) {
+      const [manifest] = await Promise.allSettled([request('/manifest.webmanifest')]);
+      const data = await responseJson(manifest);
+      results.push(check('pwa_manifest', '독립 설치 모드와 앱 아이콘 확인', manifest,
+        data?.display === 'standalone' && data?.icons?.length === 2));
     }
     return results;
   }

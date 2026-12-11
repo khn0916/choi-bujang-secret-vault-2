@@ -5,6 +5,7 @@ import { runAttackChecks } from '../src/attack-check.mjs';
 import { createNotesHandler } from '../api/notes.js';
 import { createSessionHandler } from '../api/session.js';
 import { createNoticesHandler } from '../api/notices.js';
+import { allowedBrowserOperation, operationHash } from '../src/device-proof.mjs';
 import { accessCookie, refreshCookie } from '../src/browser-session.mjs';
 import projectConfig from '../aleph.config.json' with { type: 'json' };
 
@@ -60,6 +61,7 @@ test('notes API requires a login and applies verified ownership', async t => {
     },
     databaseUrl: () => 'https://jukxsakmxrdgipssitcv.supabase.co',
     secretKey: () => 'local-test-key',
+    verifyDevice: async () => true,
   });
   const request = t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify([
     { id: noteId, title: '예시', body: '테스트', owner_id: userId },
@@ -127,7 +129,9 @@ test('notes API requires a login and applies verified ownership', async t => {
 });
 
 test('announcements require a verified login and reject writes', async () => {
-  const notices = createNoticesHandler(async token => token === 'fixture-session' ? { kind: 'student' } : null);
+  const notices = createNoticesHandler(
+    async token => token === 'fixture-session' ? { kind: 'student' } : null, async () => true,
+  );
   let status;
   let body;
   const res = { setHeader() {}, status(code) { status = code; return this; }, json(value) { body = value; } };
@@ -140,6 +144,19 @@ test('announcements require a verified login and reject writes', async () => {
   await notices({ method: 'PUT', headers, body: { role: 'instructor' } }, res);
   assert.equal(status, 403);
   assert.equal(Array.isArray(body), false);
+});
+
+test('device proof binds the intended method, route, and body', () => {
+  const route = '/api/notes/04bba4c2-9236-4eda-8dec-9acc14ada8fa';
+  const alternate = '/api/notes/b2348dea-29f0-4592-a2a7-0cba67c15f9b';
+  const body = { title: '확인', body: '변경' };
+  const hash = operationHash('PUT', route, body);
+  assert.equal(allowedBrowserOperation('PUT', route), true);
+  assert.equal(allowedBrowserOperation('GET', route + '?export=1'), false);
+  assert.equal(allowedBrowserOperation('PUT', '/api/notices'), false);
+  assert.notEqual(operationHash('DELETE', route, null), hash);
+  assert.notEqual(operationHash('PUT', alternate, body), hash);
+  assert.notEqual(operationHash('PUT', route, { ...body, body: '다른 변경' }), hash);
 });
 
 test('same-origin login keeps the Supabase session in HttpOnly cookies', async () => {

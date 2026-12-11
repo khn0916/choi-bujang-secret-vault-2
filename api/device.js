@@ -30,7 +30,8 @@ export default async function handler(req, res) {
         rpName: 'BYTE BACK 자료실', rpID: deviceOrigin.hostname,
         userName: user.userId, userID: new TextEncoder().encode(user.userId),
         attestationType: 'none',
-        authenticatorSelection: { residentKey: 'discouraged', userVerification: 'required' },
+        preferredAuthenticatorType: 'localDevice',
+        authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
       });
       const saved = await enrollmentRequest(session, 'PATCH', {
         challenge: options.challenge, challenge_binding: 'register', challenge_expires: expires(),

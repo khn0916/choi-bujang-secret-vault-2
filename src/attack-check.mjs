@@ -1,9 +1,11 @@
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
 import { supabasePublishableKey } from './auth-config.mjs';
+import { decide, RULE_IDS } from './decider.mjs';
+import { checkDecider } from '../scripts/decider-test.mjs';
 
 export async function runAttackChecks(config) {
-  if (![1, 2, 3, 4, 5].includes(config.step)) {
+  if (![1, 2, 3, 4, 5, 6].includes(config.step)) {
     throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   }
   let app;
@@ -51,7 +53,7 @@ export async function runAttackChecks(config) {
       );
     }
     if (config.step >= 4) {
-      const url = config.step === 5
+      const url = config.step >= 5
         ? new URL(config.originalApiUrl)
         : new URL('/rest/v1/defense_notes', config.identityProvider.issuer);
       url.searchParams.set('select', 'note_id');
@@ -65,7 +67,7 @@ export async function runAttackChecks(config) {
       const blocked = [401, 403].includes(direct.value?.status) && typeof payload?.code === 'string';
       results.push(check('anonymous_data_api_denied', '공개 키만 사용한 DB 직접 조회 거부', direct, blocked));
     }
-    if (config.step === 5) {
+    if (config.step >= 5) {
       const [browser, oldConfig] = await Promise.allSettled([
         request('/vault.js'), request('/auth-config.js'),
       ]);
@@ -77,6 +79,20 @@ export async function runAttackChecks(config) {
         browser, hasPrivateAuth));
       results.push(check('old_auth_config_removed', '옛 브라우저용 키 파일 없음',
         oldConfig, oldConfigGone));
+    }
+    if (config.step === 6) {
+      const local = await checkDecider({ decide, ruleIds: RULE_IDS });
+      const checks = [
+        ['local_device_registered', '등록 기기 요청 허용'],
+        ['local_device_unregistered', '미등록 기기 요청 거부'],
+        ['local_device_missing', '등록 상태 누락 요청 거부'],
+      ];
+      results.push(...checks.map(([attackId, expected], index) => {
+        const item = local[index];
+        return { attackId, expected, observed: item.passed
+          ? `로컬 가상 요청 · ${item.decision} · ${item.reasonCode}`
+          : '로컬 가상 요청에서 기대 결과 미확인' };
+      }));
     }
     return results;
   }

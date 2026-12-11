@@ -258,6 +258,10 @@ test('stage twelve self-check sends only read requests and records skipped write
     originalApiUrl: 'https://test.example.com/rest/v1/defense_notes', restoreRoute: '/api/restore' });
   assert.ok(request.mock.callCount() > 0);
   assert.ok(request.mock.calls.every(call => ['GET', 'HEAD'].includes(call.arguments[1].method ?? 'GET')));
+  assert.deepEqual(request.mock.calls.map(call => call.arguments[1].alephEvidence),
+    checks.filter(check => check.observed !== 'not_run')
+      .map(check => ({ caseId: check.attackId, requestKey: 'probe' })));
+  assert.equal(checks.find(check => check.attackId === 'anonymous_note_read')?.observed, 'HTTP 401');
   assert.ok(request.mock.calls.some(call =>
     String(call.arguments[0]) === 'https://test.example.com/rest/v1/defense_notes?select=note_id&limit=1'));
   assert.deepEqual(checks.filter(check => check.observed === 'not_run').map(check => check.attackId),

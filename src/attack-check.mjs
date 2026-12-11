@@ -21,6 +21,7 @@ export async function runAttackChecks(config) {
     throw new Error('aleph.config.json의 실제 배포 주소를 먼저 넣어 주세요.');
   }
   if (typeof config.sampleMarker !== 'string' || !config.sampleMarker) throw new Error('가상 메모의 확인 표시를 넣어 주세요.');
+  if (config.step === 12) return runStageTwelveChecks(config, app);
   const request = (path, method = 'GET') => fetch(new URL(path, app), {
     method, redirect: 'error', signal: AbortSignal.timeout(10000),
   });
@@ -47,15 +48,14 @@ export async function runAttackChecks(config) {
     } else {
       results.push(check('anonymous_list_denied', '비로그인 메모 목록 요청을 JSON 오류로 거부',
         apiResult, denied(apiResult, apiData)));
-      results.push(await checkWriteDenial(config.step, request, '/api/notes',
+      results.push(await checkWriteDenial(request, '/api/notes',
         'anonymous_create_denied', '비로그인 메모 추가 요청을 JSON 오류로 거부'));
     }
     if (config.step >= 4) {
       const original = config.step >= 5
         ? new URL(config.originalApiUrl)
         : new URL('/rest/v1/defense_notes', config.identityProvider.issuer);
-      const url = new URL(`${original.pathname}${original.search || '?'}${original.search ? '&' : ''}select=note_id&limit=1`,
-        original.origin);
+      const url = directReadUrl(original);
       const [direct] = await Promise.allSettled([fetch(url, {
         headers: { apikey: supabasePublishableKey },
         redirect: 'error',
@@ -119,7 +119,7 @@ export async function runAttackChecks(config) {
       })));
     }
     if (config.step >= 10) {
-      results.push(await checkWriteDenial(config.step, request, config.restoreRoute,
+      results.push(await checkWriteDenial(request, config.restoreRoute,
         'anonymous_restore_denied', '비로그인 복구 요청을 JSON 오류로 거부'));
     }
     if (config.step >= 11) {
@@ -145,6 +145,49 @@ export async function runAttackChecks(config) {
     observed: visible ? '비로그인 요청에서 공개 가상 메모 확인 표시가 보임' : `비로그인 요청에서 확인 표시가 보이지 않음 (HTTP ${response.status})` }];
 }
 
+async function runStageTwelveChecks(config, app) {
+  const checks = [
+    ['static_notes_removed', '/data.json', 'HTTP 404로 정적 가상 메모 차단'],
+    ['anonymous_note_read', '/api/notes', 'HTTP 401로 비로그인 자료 조회 거부'],
+    ['deployment_identity', '/aleph.json', 'HTTP 200으로 배포 버전 조회'],
+    ['operations_summary', '/api/operations', 'HTTP 200으로 학생 판정·탐지 시험 요약 조회'],
+    ['anonymous_notice_read', '/api/notices', 'HTTP 401로 비로그인 공지 조회 거부'],
+    ['restore_read_denied', '/api/restore', 'HTTP 405로 복구 경로의 GET 거부'],
+    ['pwa_manifest', '/manifest.webmanifest', 'HTTP 200으로 앱 설치 설정 조회'],
+    ['anonymous_create_denied', null, 'HTTP 401로 비로그인 메모 추가 거부'],
+    ['anonymous_restore_denied', null, 'HTTP 401로 비로그인 복구 요청 거부'],
+  ];
+  const results = await Promise.all(checks.map(async ([attackId, path, expected]) => {
+    let observed = 'not_run';
+    if (path) {
+      const response = await fetch(new URL(path, app), {
+        method: 'GET', redirect: 'error', signal: AbortSignal.timeout(10000),
+        alephEvidence: { caseId: attackId, requestKey: 'probe' },
+      }).catch(() => null);
+      if (Number.isInteger(response?.status)) observed = `HTTP ${response.status}`;
+    }
+    return { attackId, expected, observed };
+  }));
+  const attackId = 'anonymous_data_api_denied';
+  const expected = 'HTTP 401 또는 403으로 공개 키만 사용한 DB 직접 조회 거부';
+  let observed = 'not_run';
+  if (typeof config.originalApiUrl === 'string' && config.originalApiUrl.startsWith('https://')) {
+    const url = directReadUrl(new URL(config.originalApiUrl));
+    const response = await fetch(url, {
+      method: 'GET', redirect: 'error', signal: AbortSignal.timeout(10000),
+      headers: { apikey: supabasePublishableKey },
+      alephEvidence: { caseId: attackId, requestKey: 'probe' },
+    }).catch(() => null);
+    if (Number.isInteger(response?.status)) observed = `HTTP ${response.status}`;
+  }
+  return [...results, { attackId, expected, observed }];
+}
+
+function directReadUrl(original) {
+  return new URL(`${original.pathname}${original.search || '?'}${original.search ? '&' : ''}select=note_id&limit=1`,
+    original.origin);
+}
+
 async function responseJson(result, successfulOnly = true) {
   if (!result.value || (successfulOnly && !result.value.ok)) return null;
   try {
@@ -154,8 +197,7 @@ async function responseJson(result, successfulOnly = true) {
   }
 }
 
-async function checkWriteDenial(step, request, path, attackId, expected) {
-  if (step >= 12) return { attackId, expected, observed: 'not_run' };
+async function checkWriteDenial(request, path, attackId, expected) {
   const [result] = await Promise.allSettled([request(path, 'POST')]);
   return check(attackId, expected, result, denied(result, await responseJson(result, false)));
 }

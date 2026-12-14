@@ -1,0 +1,22 @@
+[
+  {
+    "name": "sql_injection",
+    "conditions": "SQL 또는 데이터베이스 구문 삽입이 반복됨",
+    "reference": "MITRE ATT&CK T1190"
+  },
+  {
+    "name": "script_injection",
+    "conditions": "요청 인자의 스크립트 삽입 표기가 반복됨",
+    "reference": "MITRE ATT&CK T1190"
+  },
+  {
+    "name": "path_traversal",
+    "conditions": "경로 이탈 표기가 반복됨",
+    "reference": "MITRE ATT&CK T1190"
+  },
+  {
+    "name": "command_injection",
+    "conditions": "명령 구분자가 연속 요청에서 발견됨",
+    "reference": "MITRE ATT&CK T1190"
+  }
+]

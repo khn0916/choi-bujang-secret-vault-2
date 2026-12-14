@@ -1,0 +1,12 @@
+[
+  {
+    "name": "unexpected_admin_membership",
+    "conditions": "비정상 세션에서 계정의 관리자 그룹 편입을 확인함",
+    "reference": "MITRE ATT&CK T1078"
+  },
+  {
+    "name": "unexpected_privileged_execution",
+    "conditions": "낯선 주소 또는 업무 시간 외 관리자 권한 사용",
+    "reference": "MITRE ATT&CK T1068/T1078"
+  }
+]

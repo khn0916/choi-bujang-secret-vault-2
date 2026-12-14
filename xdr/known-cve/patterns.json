@@ -1,0 +1,12 @@
+[
+  {
+    "name": "confirmed_lookup",
+    "conditions": "외부 앱 요청의 머리글 또는 인자에 원격 조회 경보가 확인됨",
+    "reference": "CVE-2021-44228 · MITRE ATT&CK T1190"
+  },
+  {
+    "name": "vulnerability_probe",
+    "conditions": "취약점 이름 또는 점검 흔적만 있음",
+    "reference": "CVE-2021-44228 · MITRE ATT&CK T1190"
+  }
+]

@@ -1,0 +1,12 @@
+[
+  {
+    "name": "repeated_login_failures",
+    "conditions": "로그인 실패 경보 중 같은 출발 주소와 계정의 실패 집계가 30건 이상이며 규칙 수준이 10 이상",
+    "reference": "MITRE ATT&CK T1110.001 · 반복되는 인증 실패를 같은 출발 주소와 계정으로 연관 분석합니다."
+  },
+  {
+    "name": "password_spraying",
+    "conditions": "수준 10 이상의 동일 출발 주소 경보에서 다섯 개 이상 계정에 같은 비밀번호를 쓰거나 반복된 실패가 확인됨",
+    "reference": "MITRE ATT&CK T1110.003 · 여러 계정에 걸쳐 반복되는 인증 실패를 분석합니다."
+  }
+]

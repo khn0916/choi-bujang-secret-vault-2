@@ -1,0 +1,17 @@
+[
+  {
+    "name": "unexpected_bulk_transfer",
+    "conditions": "처음 보는 외부 주소로 대용량 또는 반복 전송",
+    "reference": "MITRE ATT&CK T1048"
+  },
+  {
+    "name": "outbound_archive",
+    "conditions": "업무 시간 밖 또는 처음 보는 목적지로 압축 파일 반출",
+    "reference": "MITRE ATT&CK T1048"
+  },
+  {
+    "name": "c2_transfer",
+    "conditions": "확인된 명령 통로로 반복 대용량 자료 전송",
+    "reference": "MITRE ATT&CK T1041"
+  }
+]

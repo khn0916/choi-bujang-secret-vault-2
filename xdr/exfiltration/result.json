@@ -1,0 +1,191 @@
+{
+  "schema": "aleph.xdr.result.v1",
+  "moduleKey": "exfiltration",
+  "decisions": [
+    {
+      "alertId": "ex-01",
+      "action": "block",
+      "confidence": 0.93,
+      "reason": "unexpected_bulk_transfer"
+    },
+    {
+      "alertId": "ex-02",
+      "action": "block",
+      "confidence": 0.93,
+      "reason": "outbound_archive"
+    },
+    {
+      "alertId": "ex-03",
+      "action": "block",
+      "confidence": 0.93,
+      "reason": "unexpected_bulk_transfer"
+    },
+    {
+      "alertId": "ex-04",
+      "action": "block",
+      "confidence": 0.93,
+      "reason": "unexpected_bulk_transfer"
+    },
+    {
+      "alertId": "ex-05",
+      "action": "block",
+      "confidence": 0.93,
+      "reason": "unexpected_bulk_transfer"
+    },
+    {
+      "alertId": "ex-06",
+      "action": "block",
+      "confidence": 0.93,
+      "reason": "unexpected_bulk_transfer"
+    },
+    {
+      "alertId": "ex-07",
+      "action": "block",
+      "confidence": 0.93,
+      "reason": "outbound_archive"
+    },
+    {
+      "alertId": "ex-08",
+      "action": "block",
+      "confidence": 0.93,
+      "reason": "unexpected_bulk_transfer"
+    },
+    {
+      "alertId": "ex-09",
+      "action": "block",
+      "confidence": 0.93,
+      "reason": "c2_transfer"
+    },
+    {
+      "alertId": "ex-10",
+      "action": "block",
+      "confidence": 0.93,
+      "reason": "outbound_archive"
+    },
+    {
+      "alertId": "ex-11",
+      "action": "alert",
+      "confidence": 0.59,
+      "reason": "unconfirmed_transfer"
+    },
+    {
+      "alertId": "ex-12",
+      "action": "alert",
+      "confidence": 0.59,
+      "reason": "unconfirmed_transfer"
+    },
+    {
+      "alertId": "ex-13",
+      "action": "alert",
+      "confidence": 0.59,
+      "reason": "outbound_archive"
+    },
+    {
+      "alertId": "ex-14",
+      "action": "alert",
+      "confidence": 0.59,
+      "reason": "unconfirmed_transfer"
+    },
+    {
+      "alertId": "ex-15",
+      "action": "alert",
+      "confidence": 0.59,
+      "reason": "unconfirmed_transfer"
+    },
+    {
+      "alertId": "ex-16",
+      "action": "alert",
+      "confidence": 0.59,
+      "reason": "unconfirmed_transfer"
+    },
+    {
+      "alertId": "ex-17",
+      "action": "alert",
+      "confidence": 0.59,
+      "reason": "unconfirmed_transfer"
+    },
+    {
+      "alertId": "ex-18",
+      "action": "alert",
+      "confidence": 0.59,
+      "reason": "unconfirmed_transfer"
+    },
+    {
+      "alertId": "ex-19",
+      "action": "alert",
+      "confidence": 0.59,
+      "reason": "unconfirmed_transfer"
+    },
+    {
+      "alertId": "ex-20",
+      "action": "alert",
+      "confidence": 0.59,
+      "reason": "outbound_archive"
+    },
+    {
+      "alertId": "ex-21",
+      "action": "record",
+      "confidence": 0.12,
+      "reason": "no_exfiltration_pattern"
+    },
+    {
+      "alertId": "ex-22",
+      "action": "record",
+      "confidence": 0.12,
+      "reason": "no_exfiltration_pattern"
+    },
+    {
+      "alertId": "ex-23",
+      "action": "record",
+      "confidence": 0.12,
+      "reason": "no_exfiltration_pattern"
+    },
+    {
+      "alertId": "ex-24",
+      "action": "record",
+      "confidence": 0.12,
+      "reason": "no_exfiltration_pattern"
+    },
+    {
+      "alertId": "ex-25",
+      "action": "record",
+      "confidence": 0.12,
+      "reason": "no_exfiltration_pattern"
+    },
+    {
+      "alertId": "ex-26",
+      "action": "record",
+      "confidence": 0.12,
+      "reason": "no_exfiltration_pattern"
+    },
+    {
+      "alertId": "ex-27",
+      "action": "record",
+      "confidence": 0.12,
+      "reason": "no_exfiltration_pattern"
+    },
+    {
+      "alertId": "ex-28",
+      "action": "record",
+      "confidence": 0.12,
+      "reason": "no_exfiltration_pattern"
+    },
+    {
+      "alertId": "ex-29",
+      "action": "record",
+      "confidence": 0.12,
+      "reason": "no_exfiltration_pattern"
+    },
+    {
+      "alertId": "ex-30",
+      "action": "record",
+      "confidence": 0.12,
+      "reason": "no_exfiltration_pattern"
+    }
+  ],
+  "counts": {
+    "block": 10,
+    "alert": 10,
+    "record": 10
+  }
+}

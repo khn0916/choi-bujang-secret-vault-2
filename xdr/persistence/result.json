@@ -1,0 +1,155 @@
+{
+  "schema": "aleph.xdr.result.v1",
+  "moduleKey": "persistence",
+  "decisions": [
+    {
+      "alertId": "ps-01",
+      "action": "block",
+      "confidence": 0.92,
+      "reason": "unsigned_service"
+    },
+    {
+      "alertId": "ps-02",
+      "action": "block",
+      "confidence": 0.92,
+      "reason": "unknown_task"
+    },
+    {
+      "alertId": "ps-03",
+      "action": "block",
+      "confidence": 0.92,
+      "reason": "startup_change"
+    },
+    {
+      "alertId": "ps-04",
+      "action": "block",
+      "confidence": 0.92,
+      "reason": "unsigned_service"
+    },
+    {
+      "alertId": "ps-05",
+      "action": "block",
+      "confidence": 0.92,
+      "reason": "unknown_task"
+    },
+    {
+      "alertId": "ps-06",
+      "action": "block",
+      "confidence": 0.92,
+      "reason": "unsigned_service"
+    },
+    {
+      "alertId": "ps-07",
+      "action": "block",
+      "confidence": 0.92,
+      "reason": "unknown_task"
+    },
+    {
+      "alertId": "ps-08",
+      "action": "block",
+      "confidence": 0.92,
+      "reason": "unsigned_service"
+    },
+    {
+      "alertId": "ps-09",
+      "action": "alert",
+      "confidence": 0.58,
+      "reason": "unconfirmed_persistence"
+    },
+    {
+      "alertId": "ps-10",
+      "action": "alert",
+      "confidence": 0.58,
+      "reason": "unconfirmed_persistence"
+    },
+    {
+      "alertId": "ps-11",
+      "action": "alert",
+      "confidence": 0.58,
+      "reason": "unconfirmed_persistence"
+    },
+    {
+      "alertId": "ps-12",
+      "action": "alert",
+      "confidence": 0.58,
+      "reason": "unconfirmed_persistence"
+    },
+    {
+      "alertId": "ps-13",
+      "action": "alert",
+      "confidence": 0.58,
+      "reason": "unconfirmed_persistence"
+    },
+    {
+      "alertId": "ps-14",
+      "action": "alert",
+      "confidence": 0.58,
+      "reason": "unconfirmed_persistence"
+    },
+    {
+      "alertId": "ps-15",
+      "action": "alert",
+      "confidence": 0.58,
+      "reason": "unconfirmed_persistence"
+    },
+    {
+      "alertId": "ps-16",
+      "action": "alert",
+      "confidence": 0.58,
+      "reason": "unconfirmed_persistence"
+    },
+    {
+      "alertId": "ps-17",
+      "action": "record",
+      "confidence": 0.12,
+      "reason": "no_persistence_pattern"
+    },
+    {
+      "alertId": "ps-18",
+      "action": "record",
+      "confidence": 0.12,
+      "reason": "no_persistence_pattern"
+    },
+    {
+      "alertId": "ps-19",
+      "action": "record",
+      "confidence": 0.12,
+      "reason": "no_persistence_pattern"
+    },
+    {
+      "alertId": "ps-20",
+      "action": "record",
+      "confidence": 0.12,
+      "reason": "no_persistence_pattern"
+    },
+    {
+      "alertId": "ps-21",
+      "action": "record",
+      "confidence": 0.12,
+      "reason": "no_persistence_pattern"
+    },
+    {
+      "alertId": "ps-22",
+      "action": "record",
+      "confidence": 0.12,
+      "reason": "no_persistence_pattern"
+    },
+    {
+      "alertId": "ps-23",
+      "action": "record",
+      "confidence": 0.12,
+      "reason": "no_persistence_pattern"
+    },
+    {
+      "alertId": "ps-24",
+      "action": "record",
+      "confidence": 0.12,
+      "reason": "no_persistence_pattern"
+    }
+  ],
+  "counts": {
+    "block": 8,
+    "alert": 8,
+    "record": 8
+  }
+}

@@ -1,0 +1,17 @@
+[
+  {
+    "name": "unsigned_service",
+    "conditions": "서명 없는 서비스가 등록되거나 실행 파일이 바뀜",
+    "reference": "MITRE ATT&CK T1543"
+  },
+  {
+    "name": "unknown_task",
+    "conditions": "낯선 예약 작업이 임시 프로그램을 실행함",
+    "reference": "MITRE ATT&CK T1053"
+  },
+  {
+    "name": "startup_change",
+    "conditions": "평소 목록에 없는 시작 프로그램이 등록됨",
+    "reference": "MITRE ATT&CK T1547"
+  }
+]

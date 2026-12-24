@@ -2,7 +2,66 @@
 // 제공 UI를 받은 것만으로 단계 완료를 인정하지 않습니다.
 export function createStudentView() {
   return {
-    renderIdentity() { return '학생 구현 대기: 실제 로그인·기기·세션 정보를 연결하세요.'; },
+    renderIdentity({ me, devices, sessions } = {}) {
+      const root = document.createElement('div');
+      const modes = new Map([
+        ['demo', '예제 자료'], ['disconnected', '서버 연결 없음'], ['unknown', '연결 상태 확인 불가'],
+      ]);
+      const deviceStates = new Map([
+        ['compliant', '보안 기준 충족'], ['noncompliant', '보안 기준 미충족'], ['unknown', '확인 불가'],
+      ]);
+      const sessionStates = new Map([
+        ['active', '활성'], ['expired', '만료'], ['revoked', '철회됨'], ['unknown', '확인 불가'],
+      ]);
+
+      const addText = (parent, tag, value) => {
+        const element = document.createElement(tag);
+        element.textContent = value;
+        parent.append(element);
+        return element;
+      };
+      const text = value => typeof value === 'string' && value.trim() ? value : '확인 불가';
+      const deviceText = device =>
+        `${text(device?.label)} (ID ${text(device?.id)}) · ${deviceStates.get(device?.status) ?? '확인 불가'}`;
+      const sessionText = session =>
+        `ID ${text(session?.id)} · ${sessionStates.get(session?.status) ?? '확인 불가'}`;
+
+      const renderResource = (title, resource, show) => {
+        const section = document.createElement('section');
+        root.append(section);
+        addText(section, 'h4', title);
+        const modeLabel = modes.get(resource?.mode);
+        if (modeLabel) addText(section, 'p', modeLabel);
+        if (resource?.status === 'loading') {
+          addText(section, 'p', '불러오는 중입니다.');
+        } else if (resource?.status === 'error') {
+          const message = resource.error?.message;
+          addText(section, 'p', `연결 실패 · ${text(message)}`);
+        } else if (resource?.status === 'ok') {
+          show(section, resource.data);
+        } else {
+          addText(section, 'p', '상태를 확인할 수 없습니다.');
+        }
+      };
+      const renderList = (section, items, describe) => {
+        if (!Array.isArray(items) || items.length === 0) {
+          addText(section, 'p', Array.isArray(items) ? '표시할 항목이 없습니다.' : '목록을 확인할 수 없습니다.');
+          return;
+        }
+        const list = document.createElement('ul');
+        section.append(list);
+        for (const item of items) addText(list, 'li', describe(item));
+      };
+
+      renderResource('현재 로그인', me, (section, data) => {
+        addText(section, 'p', `사용자 · ${text(data?.user?.label)} (ID ${text(data?.user?.id)})`);
+        addText(section, 'p', `현재 기기 · ${deviceText(data?.device)}`);
+        addText(section, 'p', `현재 세션 · ${sessionText(data?.session)}`);
+      });
+      renderResource('기기 목록', devices, (section, data) => renderList(section, data, deviceText));
+      renderResource('세션 목록', sessions, (section, data) => renderList(section, data, sessionText));
+      return root;
+    },
     renderDecision() { return '학생 구현 대기: 서버의 판정과 이유를 연결하세요.'; },
     renderEvents() { return '학생 구현 대기: 본인 접속·XDR 기록을 연결하세요.'; },
     renderStatus() { return '학생 구현 대기: 기기·세션·알림과 연결 점검 상태를 구분하세요.'; },

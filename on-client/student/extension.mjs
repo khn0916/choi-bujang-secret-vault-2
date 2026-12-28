@@ -62,7 +62,40 @@ export function createStudentView() {
       renderResource('세션 목록', sessions, (section, data) => renderList(section, data, sessionText));
       return root;
     },
-    renderDecision() { return '학생 구현 대기: 서버의 판정과 이유를 연결하세요.'; },
+    renderDecision({ status, mode, data, error, appId } = {}) {
+      const root = document.createElement('div');
+      const line = text => {
+        const paragraph = document.createElement('p');
+        paragraph.textContent = text;
+        root.append(paragraph);
+      };
+      if (mode === 'demo') line('예제 자료');
+      if (mode === 'disconnected') line('서버 연결 없음');
+      if (mode === 'unknown') line('연결 상태 확인 불가');
+      if (status === 'idle') {
+        line('업무 앱을 골라 접속을 요청하세요.');
+      } else if (status === 'loading') {
+        if (appId) line(`업무 앱 · ${appId}`);
+        line('판정 확인 중입니다.');
+      } else if (status === 'error') {
+        if (appId) line(`업무 앱 · ${appId}`);
+        line(`요청 실패 · ${error?.message || '접속 요청을 확인할 수 없습니다.'}`);
+        line('서버의 접근 판정을 받지 못했습니다.');
+      } else if (status === 'ok') {
+        const decisions = new Map([
+          ['allow', '접근 허용(allow)'], ['deny', '접근 거부(deny)'],
+          ['challenge', '추가 확인 필요(challenge)'], ['unknown', '판정 확인 불가(unknown)'],
+        ]);
+        line(`업무 앱 · ${data?.appId || appId || '확인 불가'}`);
+        line(decisions.get(data?.decision) ?? decisions.get('unknown'));
+        line(`판정 이유 · ${data?.reason || '확인 불가'}`);
+        line(`판정 시각 · ${data?.checkedAt || '확인 불가'}`);
+        if (data?.decision === 'challenge') line('계속하려면 서버가 안내하는 추가 확인을 완료하세요.');
+      } else {
+        line('판정 확인 불가(unknown)');
+      }
+      return root;
+    },
     renderEvents() { return '학생 구현 대기: 본인 접속·XDR 기록을 연결하세요.'; },
     renderStatus() { return '학생 구현 대기: 기기·세션·알림과 연결 점검 상태를 구분하세요.'; },
     renderVulnerabilities() { return '학생 구현 대기: 정확한 설치 버전·OSV 출처·조회 시각·부분 결과·조회 실패를 구분하세요.'; },

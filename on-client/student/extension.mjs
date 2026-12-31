@@ -435,6 +435,73 @@ export function createStudentView() {
       }
       return root;
     },
-    renderAction() { return '학생 구현 대기: 현재 사건·조치·실제 대상·사람 확인·ACK와 원천 효과·unknown을 구분하세요.'; },
+    renderAction({ status, event, actionId, target, receipt, observation, message, confirmationExpiresAt, error } = {}) {
+      const root = document.createElement('div');
+      const line = text => appendText(root, 'p', text);
+      const confirmed = status === 'succeeded' && observation?.effectApplied === true
+        && typeof observation.observedAt === 'string' && Number.isFinite(Date.parse(observation.observedAt))
+        && typeof receipt?.receiptId === 'string' && receipt.receiptId.length > 0;
+      const labels = new Map([
+        ['idle', '아직 미실행(idle)'],
+        ['loading', '연동 시스템에 확인 중(loading)'],
+        ['prepared', '준비됨 · 미실행(prepared)'],
+        ['executing', '서버에 전달 중(executing) · 결과 미확인'],
+        ['pending', '서버 접수·처리 중(pending) · 실제 효과 미확인'],
+        ['denied', '연동 시스템에서 거절(denied)'],
+        ['failed', '연동 시스템에서 실패(failed)'],
+        ['unknown', '결과 불명(unknown)'],
+        ['expired', '사람 확인 기한 만료(expired)'],
+        ['error', '요청 처리 안 됨(error)'],
+      ]);
+      if (status === 'idle' || !status) {
+        line(labels.get('idle'));
+        return root;
+      }
+      const mismatched = Boolean((receipt?.eventId && receipt.eventId !== event?.id)
+        || (receipt?.actionId && receipt.actionId !== actionId));
+      const unknown = mismatched || status === 'unknown' || (status === 'succeeded' && !confirmed)
+        || (status !== 'succeeded' && !labels.has(status));
+      line(unknown ? labels.get('unknown') : confirmed ? '효과 확인(succeeded)' : labels.get(status));
+      if (mismatched) {
+        line('응답의 사건 또는 조치가 현재 선택과 일치하지 않습니다. 연동 시스템의 결과만 다시 확인하세요.');
+        return root;
+      }
+      if (event?.id) {
+        root.setAttribute('data-student-action-event', event.id);
+        line(`사건 ID · ${event.id}`);
+      }
+      const evidence = (event?.evidence ?? []).map(item => item.id).filter(Boolean);
+      if (evidence.length > 0) line(`근거 ID · ${evidence.join(', ')}`);
+      if (actionId) line(`조치 · ${actionId}`);
+      if (target?.id) line(`실제 대상 · ${target.id}`);
+      if (target?.generation != null) line(`대상 세대 · ${target.generation}`);
+      if (receipt?.requestId) {
+        root.setAttribute('data-student-action-request', receipt.requestId);
+        line(`요청 ID · ${receipt.requestId}`);
+      }
+      if (receipt?.receiptId) line(`접수 ID · ${receipt.receiptId}`);
+      if (receipt?.version != null) line(`접수 버전 · ${receipt.version}`);
+      if (receipt?.replayed === true) line('기존 요청의 기록이 반환됐습니다.');
+      if (status === 'prepared') {
+        if (confirmationExpiresAt) line(`사람 확인 기한 · ${confirmationExpiresAt}`);
+        line('위 조치 화면에서 실제 대상과 조치를 확인한 뒤 사람 확인 버튼을 사용하세요.');
+      } else if (status === 'pending') {
+        line('접수 확인(ACK)을 받았습니다. 연동 시스템의 처리 결과를 다시 확인할 수 있습니다.');
+      } else if (status === 'expired') {
+        line('조치가 필요하면 현재 사건에서 다시 준비하고 실제 대상을 확인하세요.');
+      }
+      if (unknown) line('성공 여부와 실제 효과를 단정할 수 없습니다. 원천 결과만 재조회하세요.');
+      if (confirmed) {
+        line(`관측 시각 · ${observation.observedAt}`);
+        line('effectApplied: true');
+      }
+      if (['denied', 'failed'].includes(status) && typeof message === 'string' && message) line(message);
+      if (['denied', 'failed', 'error', 'unknown', 'expired'].includes(status) && error) {
+        const code = /^(?:ACTION_[A-Z_]+|SUBJECT_SCOPE_UNVERIFIED)$/u.test(error.code ?? '')
+          ? error.code : 'ACTION_RESULT_UNVERIFIED';
+        line(`${code} · ${error.message || '연동 시스템의 상태를 확인하세요.'}`);
+      }
+      return root;
+    },
   };
 }

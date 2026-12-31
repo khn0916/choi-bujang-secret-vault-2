@@ -388,15 +388,48 @@ export function createStudentView() {
         line('보안 기록에서 설명할 기록을 먼저 고르세요.');
       } else if (explanation?.status === 'loading') {
         line('AI 설명을 요청하는 중입니다.');
-      } else if (explanation?.status === 'ok' && typeof explanation.data?.summary === 'string'
-        && explanation.data.summary.trim() && explanation.data.executed !== true) {
+      } else if (explanation?.status === 'ok') {
+        const data = explanation.data;
+        const evidence = new Map((event.evidence ?? []).map(item => [item.id, item.text]));
+        const cited = Array.isArray(data?.evidenceIds) ? data.evidenceIds : [];
+        const supported = new Set(event.supportedActions ?? []);
+        const proposals = data?.proposals;
+        const validEvidence = cited.length > 0 && cited.length === evidence.size
+          && new Set(cited).size === cited.length && cited.every(id => evidence.has(id));
+        const validProposals = Array.isArray(proposals) && proposals.every(proposal =>
+          supported.has(proposal?.action) && typeof proposal.reason === 'string'
+          && Array.isArray(proposal.evidenceIds) && proposal.evidenceIds.length > 0
+          && proposal.evidenceIds.every(id => evidence.has(id)));
+        if (!validEvidence || !validProposals || data?.executed !== false
+          || data.requiresHumanConfirmation !== true || typeof data.summary !== 'string' || !data.summary.trim()) {
+          line('AI 설명 확인 불가 · 이 사건의 근거 또는 제안이 검증되지 않았습니다.');
+          line('기록은 그대로 유지됩니다.');
+          return root;
+        }
         root.setAttribute('data-student-explanation-event', event.id);
         appendText(root, 'h4', 'AI 설명(참고용)');
         line(`사건 ID · ${event.id}`);
-        line(explanation.data.summary);
+        line(data.summary);
         if (checkedAt) line(`설명 확인 시각 · ${checkedAt}`);
-      } else if (explanation?.status === 'ok') {
-        line('AI 설명을 확인할 수 없습니다. 기록은 그대로 유지됩니다.');
+        const list = (title, rows, empty) => {
+          appendText(root, 'h5', title);
+          if (rows.length === 0) {
+            line(empty);
+            return;
+          }
+          const items = document.createElement('ul');
+          root.append(items);
+          for (const row of rows) appendText(items, 'li', row);
+        };
+        list('인용한 근거', cited.map(id => `${id} · ${evidence.get(id)}`), '제공된 근거가 없습니다.');
+        list('적용 규칙', (event.rules ?? []).map(rule => `${rule.id} · ${rule.text}`), '제공된 규칙이 없습니다.');
+        const fields = [['접속', 'access'], ['세션', 'session'], ['기기', 'device']];
+        const unknownStates = fields.filter(([, key]) => event.state?.[key] === 'unknown')
+          .map(([label]) => `${label} · 확인 불가(unknown)`);
+        list('확인 불가 상태', unknownStates, '없음');
+        list('AI 조치 제안', proposals.map(proposal => `${proposal.action} · ${proposal.reason}`),
+          supported.size === 0 ? '원천이 지원하는 조치가 없어 제안이 없습니다.' : 'AI가 제안한 조치가 없습니다.');
+        if (proposals.length > 0) line('사람 확인이 필요하며 아직 실행되지 않았습니다.');
       } else {
         line('선택한 보안 기록에서 AI 설명을 요청하세요.');
       }

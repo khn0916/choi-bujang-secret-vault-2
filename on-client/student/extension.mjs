@@ -352,7 +352,91 @@ export function createStudentView() {
       });
       return root;
     },
-    renderVulnerabilities() { return '학생 구현 대기: 정확한 설치 버전·OSV 출처·조회 시각·부분 결과·조회 실패를 구분하세요.'; },
+    renderVulnerabilities({ status, mode, data, error } = {}) {
+      const root = document.createElement('div');
+      const line = text => appendText(root, 'p', text);
+      const retry = '다시 확인하려면 위의 설치 패키지 조회 버튼을 직접 누르세요.';
+      if (mode === 'demo') line('예제 자료');
+      if (mode === 'disconnected') line('서버 연결 없음');
+      if (status === 'idle') {
+        line('설치 패키지 조회 전입니다.');
+        line(retry);
+        return root;
+      }
+      if (status === 'loading') {
+        line('설치 패키지를 조회하는 중입니다.');
+        return root;
+      }
+      if (status === 'error') {
+        line(`패키지 조회 실패 · ${error?.message || '현재 조회 결과를 확인할 수 없습니다.'}`);
+        line(retry);
+        return root;
+      }
+      if (status !== 'ok' || !data) {
+        line('패키지 조회 결과를 확인할 수 없습니다.');
+        line(retry);
+        return root;
+      }
+      const scanStates = new Map([
+        ['complete', '모두 조회(complete)'], ['partial', '일부 조회 실패(partial)'],
+        ['not_checked', '아직 조회 안 함(not_checked)'], ['not_configured', '조회 준비 미완료(not_configured)'],
+        ['unverifiable', 'lock 파일 확인 불가(unverifiable)'],
+      ]);
+      line(scanStates.get(data.status) ?? '전체 조회 상태 확인 불가');
+      line(`lock 파일 버전 · ${data.lockfileVersion ?? '확인 불가'}`);
+      line(`lock 파일 해시 · ${data.lockfileHash ?? '확인 불가'}`);
+      line(`조회 시각 · ${data.checkedAt ?? '확인 불가'}`);
+      const packages = Array.isArray(data.packages) ? data.packages : [];
+      if (packages.length === 0) {
+        line(data.status === 'complete' ? '조회 결과에 표시할 패키지가 없습니다.' : '확인된 패키지 결과가 없습니다.');
+        line(retry);
+        return root;
+      }
+      const packageStates = new Map([
+        ['known_vulnerabilities', '알려진 항목 있음(known_vulnerabilities)'],
+        ['none_found', '알려진 항목 없음(none_found)'],
+        ['unverifiable', '조회 확인 불가(unverifiable)'],
+      ]);
+      const table = document.createElement('table');
+      root.append(table);
+      const head = document.createElement('thead');
+      table.append(head);
+      const headings = document.createElement('tr');
+      head.append(headings);
+      for (const title of ['패키지', '설치 버전', '조회 상태', '출처', '확인 시각', '취약점 ID 및 수정 시각']) {
+        appendText(headings, 'th', title).scope = 'col';
+      }
+      const body = document.createElement('tbody');
+      table.append(body);
+      for (const pkg of packages) {
+        const row = document.createElement('tr');
+        body.append(row);
+        row.setAttribute('data-student-package-name', pkg.name);
+        row.setAttribute('data-student-package-version', pkg.version);
+        appendText(row, 'th', pkg.name).scope = 'row';
+        appendText(row, 'td', pkg.version);
+        const findings = Array.isArray(pkg.vulnerabilities) ? pkg.vulnerabilities : [];
+        const label = pkg.status === 'unverifiable' && findings.length > 0
+          ? '일부 확인 · 전체 조회 확인 불가(unverifiable)'
+          : packageStates.get(pkg.status) ?? '조회 확인 불가';
+        appendText(row, 'td', label);
+        appendText(row, 'td', pkg.source || '출처 확인 불가');
+        appendText(row, 'td', pkg.checkedAt || '시각 확인 불가');
+        const findingCell = document.createElement('td');
+        row.append(findingCell);
+        if (findings.length > 0) {
+          const list = document.createElement('ul');
+          findingCell.append(list);
+          for (const finding of findings) {
+            appendText(list, 'li', `${finding.id} · 수정 시각 ${finding.modified || '확인 불가'}`);
+          }
+        } else {
+          findingCell.textContent = '표시할 ID 없음';
+        }
+      }
+      line(retry);
+      return root;
+    },
     renderAiConnection({ status, mode, data, error, checkedAt } = {}) {
       const root = document.createElement('div');
       const line = text => appendText(root, 'p', text);

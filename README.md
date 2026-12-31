@@ -4,6 +4,8 @@
 
 케셰브는 학습용 ZTNA·XDR 앱입니다. 로그인·기기·세션, 업무 앱 접근 판정, 보안 기록, AI 설명과 조치 상태, OSV 조회 결과를 화면으로 확인합니다. 앱 소스는 `on-client/`에 있으며 시작 틀은 0.2.22입니다. 제공 환경은 Windows PowerShell과 Node.js 24.19.0이고, 학생 실행 절차는 Windows와 Node.js 24.24.0에서 확인했습니다. [학생 실행 설명서와 시스템 구성도](on-client/docs/STUDENT_RUNBOOK.md)
 
+학생 앱은 검증 중인 버전입니다. 새 체크아웃에서 확인한 실행 절차, 재시작 결과와 운영 연결의 확인 범위를 기록했습니다. [최종 인수인계 및 재현 기록](on-client/docs/STUDENT_REPRODUCTION.md)
+
 ## 12단계 저장점 · 탈환 작전실을 완성합니다
 
 ### 설치·실행·중지·복구
